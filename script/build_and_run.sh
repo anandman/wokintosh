@@ -15,6 +15,17 @@ BUILD_BINARY="$(swift build -c "$CONFIGURATION" --scratch-path "$BUILD_DIR" --sh
 mkdir -p "$APP_BUNDLE/Contents/MacOS" "$APP_BUNDLE/Contents/Resources"
 cp "$BUILD_BINARY" "$APP_BUNDLE/Contents/MacOS/Wokintosh"
 chmod +x "$APP_BUNDLE/Contents/MacOS/Wokintosh"
+if [[ "$CONFIGURATION" == release ]]; then
+    # SwiftPM release binaries retain debug metadata containing source paths.
+    # Keep debugger information in development builds, not distribution binaries.
+    /usr/bin/strip -S "$APP_BUNDLE/Contents/MacOS/Wokintosh"
+    python3 - "$APP_BUNDLE/Contents/MacOS/Wokintosh" <<'PYPRIVACY'
+from pathlib import Path
+import sys
+if str(Path.home()).encode() in Path(sys.argv[1]).read_bytes():
+    raise SystemExit("Distribution binary still contains a developer-home path.")
+PYPRIVACY
+fi
 python3 "$ROOT_DIR/script/stage_collector.py" "$(dirname "$BUILD_BINARY")" "$APP_BUNDLE/Contents/Resources/wokintosh_agent.py"
 python3 "$ROOT_DIR/script/stage_fleetbridge.py" --root "$ROOT_DIR" --scratch "$BUILD_DIR" --configuration "$CONFIGURATION" \
     --destination "$APP_BUNDLE/Contents/Resources/FleetBridge" --runtime "$APP_BUNDLE/Contents/Helpers/fleetbridge" --collector-resource "$APP_BUNDLE/Contents/Resources/wokintosh_agent.py"

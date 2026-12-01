@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.2.1 — 2026-12-01
+
+- Strip release debug metadata containing developer source paths and reject distribution binaries with embedded developer-home paths. Preserve development debugging and FleetBridge 0.2.0 behavior.
+
 ## 2.2.0 — 2026-12-01
 
 - Add the independent FleetBridge user service for SSH/local collection, machine configuration and durable shared Agent state. Keep publishing and collection active after Wokintosh closes.
