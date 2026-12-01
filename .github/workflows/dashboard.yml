@@ -1,0 +1,25 @@
+name: Dashboard
+on:
+  push:
+    branches: [main]
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  mac:
+    runs-on: macos-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - name: Validate distribution scripts
+        run: python3 -m unittest discover -s script/tests -v
+      - name: Test dashboard and transport against published Core
+        run: swift test --scratch-path "$RUNNER_TEMP/wokintosh-build"
+      - name: Build the release candidate
+        env:
+          WOKINTOSH_CONFIGURATION: release
+          WOKINTOSH_BUILD_DIR: ${{ runner.temp }}/wokintosh-release-build
+          WOKINTOSH_STAGE_DIR: ${{ runner.temp }}/wokintosh-stage
+        run: ./script/build_and_run.sh --build-only

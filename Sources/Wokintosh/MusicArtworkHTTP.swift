@@ -1,5 +1,5 @@
 import Foundation
-import WokintoshCore
+import CommandoreCore
 
 /// Only Apple's search endpoint and artwork CDNs receive requests; redirects keep that boundary.
 private final class MusicArtworkRedirectPolicy: NSObject, URLSessionTaskDelegate, @unchecked Sendable {

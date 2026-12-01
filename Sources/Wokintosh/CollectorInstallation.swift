@@ -1,6 +1,6 @@
 import Combine
 import Foundation
-import WokintoshCore
+import CommandoreCore
 
 enum CollectorInstallationTarget: Identifiable, Equatable {
     case localObserver

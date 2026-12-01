@@ -2,7 +2,7 @@ import Foundation
 import Combine
 import Security
 import Darwin
-import WokintoshCore
+import CommandoreCore
 
 protocol PublisherCredentialStore {
     func load(account:String)throws->String?

@@ -1,7 +1,7 @@
 import AppKit
 import SwiftUI
 import UniformTypeIdentifiers
-import WokintoshCore
+import CommandoreCore
 
 struct SetupImportSelection:Identifiable {
     let id=UUID()

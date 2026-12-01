@@ -1,5 +1,5 @@
 import SwiftUI
-import WokintoshCore
+import CommandoreCore
 
 struct WidgetSettingsView: View {
     @ObservedObject var store: DashboardStore

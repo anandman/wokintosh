@@ -1,5 +1,5 @@
 import Foundation
-import WokintoshCore
+import CommandoreCore
 import WokintoshMacTransport
 
 enum RemoteInstaller {

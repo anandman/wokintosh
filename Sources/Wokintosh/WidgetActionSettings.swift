@@ -1,7 +1,7 @@
 import AppKit
 import SwiftUI
 import UniformTypeIdentifiers
-import WokintoshCore
+import CommandoreCore
 
 struct WidgetActionSettings: View {
     @ObservedObject var store: DashboardStore

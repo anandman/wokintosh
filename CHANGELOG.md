@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.1.3
+
+- Extract the portable Swift models and canonical unchanged 2.1.2 collector into Commandore Core 0.1.0; consume immutable GitHub dependencies in dashboard builds and release packaging.
+- Move the iPhone/iPad client, widget, tests and install tooling into Commandore, with a fresh app identity and original keyboard-computer/rainbow mark.
+- Preserve the current SSH, publisher, shared-state and schemaVersion 1 contracts. Document component ownership and standalone builds; no collector reinstall is required.
+
 ## 2.1.2 — 2026-11-27
 
 - Recover missing Claude Remote Control links from the local live-session registry when observational hooks have not captured a bridge ID. Keep hook-provided IDs preferred and retain the Claude deep link with HTTPS backup on Mac, iPhone and iPad.

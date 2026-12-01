@@ -85,12 +85,12 @@ struct ProviderMark: View {
     }
 }
 struct StatusDot: View {
-    let state: WokintoshCore.AgentState
+    let state: CommandoreCore.AgentState
     var connected = true
     var tint: Color { if !connected && state != .blocked { return .gray }; switch state { case .needsAttention, .blocked: return Color(red:0.78,green:0.42,blue:0); case .working: return Color(red:0,green:0.5,blue:0.08); case .finished: return .retroPurple; case .idle, .unknown: return .gray } }
     var body: some View { Circle().fill(tint).overlay(Circle().stroke(.black.opacity(0.25),lineWidth:1)) }
 }
-import WokintoshCore
+import CommandoreCore
 
 /// A cached image also works as a native pull-down menu label on macOS.
 enum ColorStripeMark {

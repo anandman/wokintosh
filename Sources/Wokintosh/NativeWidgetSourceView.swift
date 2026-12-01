@@ -1,7 +1,7 @@
 import AppKit
 import ImageIO
 import SwiftUI
-import WokintoshCore
+import CommandoreCore
 
 /// Reserve status space so stale/offline indicators cannot cover the readings.
 struct NativeWidgetSourceFrame<Content:View>:View {

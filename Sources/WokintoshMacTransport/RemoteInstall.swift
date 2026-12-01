@@ -1,5 +1,5 @@
 import Foundation
-import WokintoshCore
+import CommandoreCore
 
 public struct RemoteInstallCommand: Sendable {
     public let executable: String

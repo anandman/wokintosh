@@ -1,7 +1,7 @@
 import Foundation
 @preconcurrency import Dispatch
 @preconcurrency import Network
-import WokintoshCore
+import CommandoreCore
 
 struct PublisherHTTPError:Error {let status:Int;let message:String}
 struct PublisherHTTPRequest:Sendable {

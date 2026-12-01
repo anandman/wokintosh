@@ -3,7 +3,7 @@ import Carbon
 import Combine
 import EventKit
 import ImageIO
-import WokintoshCore
+import CommandoreCore
 import WokintoshMacTransport
 
 protocol CalendarReading: Sendable {

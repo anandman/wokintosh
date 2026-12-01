@@ -1,7 +1,7 @@
 import AppKit
 import CryptoKit
 import Foundation
-import WokintoshCore
+import CommandoreCore
 
 enum BundledCollector {
     static func info(source:Data)->CollectorInfo? {

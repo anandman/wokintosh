@@ -1,7 +1,7 @@
 import AppKit
 import Combine
 import ImageIO
-import WokintoshCore
+import CommandoreCore
 
 /// Native data leaves this Mac only through this explicitly enabled, private cache.
 @MainActor final class SourceSharing:ObservableObject {

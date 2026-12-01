@@ -1,5 +1,5 @@
 import XCTest
-import WokintoshCore
+import CommandoreCore
 @testable import Wokintosh
 
 @MainActor final class CompletionStoreTests:XCTestCase {

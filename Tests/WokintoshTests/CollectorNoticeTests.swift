@@ -1,6 +1,6 @@
 import Foundation
 import XCTest
-@testable import WokintoshCore
+@testable import CommandoreCore
 @testable import Wokintosh
 
 @MainActor final class CollectorNoticeTests:XCTestCase {

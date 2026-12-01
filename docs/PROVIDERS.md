@@ -95,6 +95,8 @@ These are placeholders: paste an actual provider link. Omit unsupported platform
 Run the collector suite with:
 
 ```sh
+git clone https://github.com/anandman/commandore-core.git
+cd commandore-core
 python3 -m unittest discover -s collector/tests -v
 ```
 

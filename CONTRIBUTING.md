@@ -13,7 +13,6 @@ Bug reports, documentation improvements and focused pull requests are welcome. F
 git clone https://github.com/anandman/wokintosh.git
 cd wokintosh
 swift test --scratch-path /private/tmp/wokintosh-build
-python3 -m unittest discover -s collector/tests -v
 python3 -m unittest discover -s script/tests -v
 script/build_and_run.sh --build-only
 ```
@@ -31,16 +30,17 @@ Sample data is labeled PREVIEW. Do not grant real Music or Calendar access, inst
 ## Project layout
 
 - `Sources/Wokintosh/`: macOS app, widgets, native sources, settings and window behavior.
-- `Sources/WokintoshCore/`: shared models, layout, persistence, transport and installation logic.
-- `Tests/WokintoshCoreTests/`: Swift regressions.
-- `collector/wokintosh_agent.py`: portable macOS/Linux collector, with tests under `collector/tests/`.
+- `Sources/WokintoshMacTransport/`: Mac process execution, SSH and remote installation.
+- `Tests/WokintoshTests/` and `Tests/WokintoshMacTransportTests/`: dashboard and transport regressions.
+- [Commandore Core](https://github.com/anandman/commandore-core): shared models and canonical collectors, consumed at exact version 0.1.0.
+- [Commandore](https://github.com/anandman/commandore): mobile app, widget and signing/install tooling.
 - `script/`: build, development packaging and signed release workflows.
 
-The macOS app pins Sparkle 2.10.1 for updates; SwiftPM verifies its binary artifact checksum. The full upstream license is included in app resources. Development builds embed the framework but do not enable update checks. Keep the collector compatible with Python 3.10 and both macOS and Linux. Preserve existing layouts, collector protocol compatibility, hook configurations and state when upgrading.
+The macOS app pins Commandore Core 0.1.0 and Sparkle 2.10.1 for updates; SwiftPM verifies its binary artifact checksum. The full upstream license is included in app resources. Development builds embed the framework but do not enable update checks. Keep the collector compatible with Python 3.10 and both macOS and Linux. Preserve existing layouts, collector protocol compatibility, hook configurations and state when upgrading.
 
 ## Changes and validation
 
-Keep changes focused, use plain names, and add meaningful regression coverage for behavioral fixes. Run the relevant tests, then the full Swift or collector suite when shared behavior changes. Exercise collector changes on Linux as well as macOS. For interface changes, include screenshots and check a 1280 × 720 layout with a readable text floor; widgets must adapt to independent sizes rather than assume equal-sized tiles.
+Keep changes focused, use plain names, and add meaningful regression coverage for behavioral fixes. Run the relevant tests, then the full Swift suite when shared behavior changes. Collector changes and their Linux/macOS tests belong in Commandore Core; publish a new immutable SDK version and update the consumer pins together. For interface changes, include screenshots and check a 1280 × 720 layout with a readable text floor; widgets must adapt to independent sizes rather than assume equal-sized tiles.
 
 Permissions and app launches remain explicit user actions. Unknown agent state should remain unknown; avoid inventing progress or inferring blocked goals from prose. Keep transcript bodies, calendar details, machine credentials and real user profiles out of fixtures, logs and screenshots.
 

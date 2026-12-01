@@ -1,6 +1,6 @@
 import Foundation
 import CryptoKit
-import WokintoshCore
+import CommandoreCore
 
 /// Receipts belong to one authority lifetime. A restart rejects old rendered actions.
 @MainActor final class AgentControlAuthority {
