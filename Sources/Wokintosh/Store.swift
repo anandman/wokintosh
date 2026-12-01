@@ -1,10 +1,10 @@
 import AppKit
 import Combine
 import Foundation
-import CommandoreCore
-import WokintoshMacTransport
+import FleetBridgeCore
+import FleetBridgeMacTransport
 
-typealias DashboardWidget = CommandoreCore.Widget
+typealias DashboardWidget = FleetBridgeCore.Widget
 
 enum SettingsTab: String, CaseIterable, Identifiable {
     case widgets, connections, machines, phone, display, updates
@@ -13,13 +13,20 @@ enum SettingsTab: String, CaseIterable, Identifiable {
 }
 
 @MainActor final class DashboardStore: ObservableObject {
-    @Published var document: DashboardDocument { didSet { native.updateWidgets(document.widgets);scheduleSave();scheduleSourcePublication();scheduleWidgetPublication() } }
+    @Published var document: DashboardDocument { didSet { native.updateWidgets(document.widgets);scheduleSave();scheduleSourcePublication();scheduleWidgetPublication();machinesDidChange(from:oldValue.remoteHosts) } }
     @Published var settingsTab=SettingsTab.widgets
     @Published private var reviewedPreviewIDs=Set<String>()
     @Published private var blockedPreviewIDs=Set<String>()
     @Published var selectedID: UUID?
     @Published var feeds: [String: FeedStatus] = [:]
     @Published var refreshing = false
+    @Published var serviceSnapshot:FleetBridgeSnapshot?
+    @Published var serviceProblem:String?
+    let usesService:Bool
+    let serviceAccess:(any DashboardServiceAccess)?
+    var serviceReady=false
+    var applyingServiceState=false
+    var machineSaveTask:Task<Void,Never>?
     @Published var backgroundTaskRoles=BackgroundTaskRoleStore()
     var presentMessage: ((AppMessage) -> Void)?
     private var startupMessage: AppMessage?
@@ -46,7 +53,7 @@ enum SettingsTab: String, CaseIterable, Identifiable {
     var showSettings: (() -> Void)?
     var presentDashboard: ((UInt32?) -> Void)?
 
-    init(actionExecutor:WidgetActionExecutor?=nil,dataDirectory injectedDirectory:URL?=nil,nativeSources:NativeSources?=nil,publisher injectedPublisher:WidgetPublisher?=nil) {
+    init(actionExecutor:WidgetActionExecutor?=nil,dataDirectory injectedDirectory:URL?=nil,nativeSources:NativeSources?=nil,publisher injectedPublisher:WidgetPublisher?=nil,service injectedService:(any DashboardServiceAccess)?=nil) {
         native=nativeSources ?? NativeSources()
         self.actionExecutor=actionExecutor ?? WidgetActionExecutor()
         let arguments = ProcessInfo.processInfo.arguments
@@ -57,8 +64,10 @@ enum SettingsTab: String, CaseIterable, Identifiable {
         } else {
             dataDirectory = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appendingPathComponent("Wokintosh", isDirectory: true)
         }
+        usesService=injectedService != nil || injectedDirectory==nil
+        serviceAccess=injectedService ?? (usesService ? LiveDashboardService() : nil)
         sharing=SourceSharing(directory:dataDirectory)
-        publisher=injectedPublisher ?? WidgetPublisher(directory:dataDirectory)
+        publisher=injectedPublisher ?? WidgetPublisher(directory:dataDirectory,servesNetwork:!usesService)
         let file = dataDirectory.appendingPathComponent("layout.json")
         var loaded=DashboardDocument.defaultLayout
         var loadNotice:String?
@@ -71,6 +80,12 @@ enum SettingsTab: String, CaseIterable, Identifiable {
         document = loaded
         if let data=try? Data(contentsOf:dataDirectory.appendingPathComponent("background-task-roles.json")),data.count<=1024*1024,
            let roles=try? JSONDecoder().decode(BackgroundTaskRoleStore.self,from:data) {backgroundTaskRoles=roles}
+        if usesService,let data=try? ServicePrivateFiles.read(dataDirectory.appendingPathComponent("fleetbridge/cache.json"),maximumBytes:64*1024*1024),
+           let cached=try? JSONDecoder().decode(FleetBridgeSnapshot.self,from:data),cached.protocolVersion==1,cached.state.configuration.isValid {
+            serviceSnapshot=cached;feeds=cached.state.feeds
+            for id in feeds.keys {feeds[id]?.error="Waiting for FleetBridge"}
+            var state=cached.state;state.feeds=feeds;serviceSnapshot=FleetBridgeSnapshot(state:state,epoch:cached.epoch,versions:cached.versions)
+        }
         startupMessage=loadNotice.map { AppMessage(title:"Saved Layout Could Not Be Read",message:$0,isError:true) }
         selectedID = loaded.widgets.first?.id
         native.updateWidgets(loaded.widgets)
@@ -124,7 +139,7 @@ enum SettingsTab: String, CaseIterable, Identifiable {
         let imported=try setup.applying(to:document,machineMapping:machineMapping)
         // A setup replaces the layout. Matching UUIDs must not grant publication
         // consent to imported content; revoke before the first persistence attempt.
-        try publisher.removeSelections(for:publisher.options.selectedWidgetIDs)
+        if !usesService {try publisher.removeSelections(for:publisher.options.selectedWidgetIDs)}
         saveTask?.cancel();saveTask=nil
         do {
             if layoutNeedsBackup {
@@ -207,24 +222,28 @@ enum SettingsTab: String, CaseIterable, Identifiable {
     }
     func duplicateSelected() { if let selectedID { duplicate(selectedID) } }
     func reviewCompletion(_ row:SessionRow) {
+        if usesService,!document.previewMode {queueServiceAgentAction(.reviewDone,rowID:row.id);return}
         agentControlAuthority.invalidate(row.id)
         if document.previewMode { reviewedPreviewIDs.insert(row.id) }
         else { document.completions.review(row.id) }
     }
     func isManuallyBlocked(_ row:SessionRow) -> Bool {
-        document.previewMode ? blockedPreviewIDs.contains(row.id) : document.blockedSessions.contains(row.id)
+        if usesService,!document.previewMode {return serviceSnapshot?.state.blockedSessions.contains(row.id) ?? false}
+        return document.previewMode ? blockedPreviewIDs.contains(row.id) : document.blockedSessions.contains(row.id)
     }
     func markBlocked(_ row:SessionRow) {
+        if usesService,!document.previewMode {queueServiceAgentAction(.markBlocked,rowID:row.id);return}
         agentControlAuthority.invalidate(row.id)
         if document.previewMode { blockedPreviewIDs.insert(row.id);reviewedPreviewIDs.insert(row.id) }
         else { document.blockedSessions.mark(row);document.completions.review(row.id) }
     }
     func clearManualBlocked(_ row:SessionRow) {
+        if usesService,!document.previewMode {queueServiceAgentAction(.clearManualBlocked,rowID:row.id);return}
         agentControlAuthority.invalidate(row.id)
         if document.previewMode { blockedPreviewIDs.remove(row.id) }
         else { document.blockedSessions.clear(row.id) }
     }
-    func reviewAllCompletions(for widget:Widget) { for row in rows(for:widget) where row.completionPending { reviewCompletion(row) } }
+    func reviewAllCompletions(for widget:Widget) { if usesService,!document.previewMode {queueServiceAgentAction(.reviewAllDone,widget:widget);return};for row in rows(for:widget) where row.completionPending { reviewCompletion(row) } }
     func resetLayout() { document.widgets = DashboardDocument.defaultLayout.widgets; selectedID = document.widgets.first?.id }
 
     var hosts: [HostInfo] {
@@ -245,6 +264,7 @@ enum SettingsTab: String, CaseIterable, Identifiable {
         return Array(rows.values)
     }
     func rows(for widget:Widget) -> [SessionRow] {
+        if usesService,!document.previewMode {return serviceSnapshot?.rows(for:AgentView(widget:widget),at:Date()) ?? []}
         var raw:[String:SessionRow]=[:]
         let connectedHosts=Set(feeds.values.filter(\.connected).compactMap{$0.snapshot?.host.id})
         if document.previewMode {
@@ -351,6 +371,7 @@ enum SettingsTab: String, CaseIterable, Identifiable {
         }
     }
     func publishWidgets(at now:Date=Date()) {
+        guard !usesService else {return}
         let existing=Set(document.widgets.filter{$0.kind == .agents}.map(\.id))
         do {
             try publisher.removeSelections(for:publisher.options.selectedWidgetIDs.subtracting(existing))
@@ -393,6 +414,12 @@ enum SettingsTab: String, CaseIterable, Identifiable {
         guard !refreshing else { return }
         refreshing=true
         defer { refreshing=false }
+        if !document.previewMode,usesService {
+            await refreshService()
+            notifyCollectorUpdates()
+            await native.refresh(document:document,sharing:sharing.options,localHostID:feeds["local"]?.snapshot?.host.id)
+            publishSharedSources();return
+        }
         if !document.previewMode {
             await refreshFeeds()
             notifyCollectorUpdates()

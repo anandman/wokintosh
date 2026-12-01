@@ -1,6 +1,6 @@
 import AppKit
 import SwiftUI
-import CommandoreCore
+import FleetBridgeCore
 
 /// The live editing preview inside the Dashboard settings workspace.
 struct EditorView: View {

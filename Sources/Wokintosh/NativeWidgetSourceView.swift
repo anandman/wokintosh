@@ -1,7 +1,7 @@
 import AppKit
 import ImageIO
 import SwiftUI
-import CommandoreCore
+import FleetBridgeCore
 
 /// Reserve status space so stale/offline indicators cannot cover the readings.
 struct NativeWidgetSourceFrame<Content:View>:View {

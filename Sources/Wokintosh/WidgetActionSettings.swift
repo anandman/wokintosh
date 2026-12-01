@@ -1,7 +1,7 @@
 import AppKit
 import SwiftUI
 import UniformTypeIdentifiers
-import CommandoreCore
+import FleetBridgeCore
 
 struct WidgetActionSettings: View {
     @ObservedObject var store: DashboardStore

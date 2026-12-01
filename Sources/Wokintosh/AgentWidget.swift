@@ -1,5 +1,5 @@
 import SwiftUI
-import CommandoreCore
+import FleetBridgeCore
 
 struct AgentWidget: View {
     @ObservedObject var store: DashboardStore

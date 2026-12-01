@@ -1,5 +1,5 @@
 import XCTest
-@testable import CommandoreCore
+@testable import FleetBridgeCore
 @testable import Wokintosh
 
 private final class BackgroundCredentials:PublisherCredentialStore {

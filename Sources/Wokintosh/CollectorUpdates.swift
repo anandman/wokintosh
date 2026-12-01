@@ -1,7 +1,7 @@
 import AppKit
 import CryptoKit
 import Foundation
-import CommandoreCore
+import FleetBridgeCore
 
 enum BundledCollector {
     static func info(source:Data)->CollectorInfo? {

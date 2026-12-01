@@ -1,7 +1,7 @@
 import Foundation
 @preconcurrency import Dispatch
 @preconcurrency import Network
-import CommandoreCore
+import FleetBridgeCore
 
 struct PublisherHTTPError:Error {let status:Int;let message:String}
 struct PublisherHTTPRequest:Sendable {

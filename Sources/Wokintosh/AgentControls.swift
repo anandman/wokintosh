@@ -1,6 +1,6 @@
 import Foundation
 import CryptoKit
-import CommandoreCore
+import FleetBridgeCore
 
 /// Receipts belong to one authority lifetime. A restart rejects old rendered actions.
 @MainActor final class AgentControlAuthority {
@@ -54,6 +54,7 @@ extension DashboardStore {
         }
     }
     @discardableResult func applyAgentControl(_ command:AgentControlCommand,at now:Date=Date())throws->Data {
+        guard !usesService else {throw AgentControlError.disabled}
         guard command.isValid,abs(now.timeIntervalSince(command.issuedAt))<=60 else {throw AgentControlError.conflict}
         guard publisher.options.enabled,publisher.options.allowAgentControls,!document.previewMode,
               command.publisherID==publisher.options.publisherID,publisher.options.selectedWidgetIDs.contains(command.widgetID),

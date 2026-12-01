@@ -1,7 +1,7 @@
 import Foundation
 import XCTest
 @testable import Wokintosh
-@testable import CommandoreCore
+@testable import FleetBridgeCore
 
 @MainActor final class CollectorInstallationTests: XCTestCase {
     func testQueueShowsActiveAndWaitingMachinesAndContinuesAfterFailure() async {

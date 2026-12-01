@@ -3,8 +3,8 @@ import Carbon
 import Combine
 import EventKit
 import ImageIO
-import CommandoreCore
-import WokintoshMacTransport
+import FleetBridgeCore
+import FleetBridgeMacTransport
 
 protocol CalendarReading: Sendable {
     func authorizationStatus() -> EKAuthorizationStatus

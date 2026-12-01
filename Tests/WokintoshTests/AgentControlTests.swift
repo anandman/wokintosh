@@ -1,5 +1,5 @@
 import XCTest
-import CommandoreCore
+import FleetBridgeCore
 @testable import Wokintosh
 
 private final class AgentTestCredentials:PublisherCredentialStore {

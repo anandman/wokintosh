@@ -2,7 +2,7 @@ import Foundation
 import Combine
 import Security
 import Darwin
-import CommandoreCore
+import FleetBridgeCore
 
 protocol PublisherCredentialStore {
     func load(account:String)throws->String?
@@ -145,6 +145,13 @@ struct PublisherOptions:Codable,Equatable {
             try? persist(disabled);token=nil;status="Publishing stopped because the access key could not be changed."
             throw error
         }
+    }
+    /// Transfer only the existing key; migration must never create a new one.
+    func migrationToken()throws->String? {
+        let existing=try credentials.load(account:options.publisherID.uuidString)
+        guard !options.enabled || existing != nil else {throw WidgetFeedError.invalid}
+        if let existing,existing.range(of:"^[A-Za-z0-9_-]{43}$",options:.regularExpression)==nil {throw WidgetFeedError.invalid}
+        return existing
     }
     func shutdown() {revoke()}
     private func ensureToken()throws {

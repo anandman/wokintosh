@@ -1,5 +1,5 @@
 import SwiftUI
-import CommandoreCore
+import FleetBridgeCore
 
 struct CalendarWidget:View {
     @ObservedObject var store:DashboardStore
