@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.2.2 — 2026-12-01
+
+- Bundle FleetBridge 0.2.1 and collector 2.1.3 with an opt-in Rex OSC 7501 adapter for Linux. Merge verified terminal status and background work while preserving provider hooks, agent identity and existing Commandore pairing.
+
 ## 2.2.1 — 2026-12-01
 
 - Strip release debug metadata containing developer source paths and reject distribution binaries with embedded developer-home paths. Preserve development debugging and FleetBridge 0.2.0 behavior.

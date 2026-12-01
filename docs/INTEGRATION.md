@@ -6,7 +6,7 @@
 | [commandore](https://github.com/anandman/commandore) | iPhone/iPad app and WidgetKit extension, currently Alpha | Same immutable FleetBridge revision, Core product only |
 | [fleetbridge](https://github.com/anandman/fleetbridge) | Collectors, shared models, Mac transport, service/state and user installation | No client dependency |
 
-FleetBridge 0.2.0 retains collector 2.1.2, whole-file SHA-256 `85bb8785fcd1824771834732dd99355c1e4bc3a38c17c7247a93544a42805a3b`. No remote collector update is needed for this service refactor. The original SDK 0.1.0/tag and old repository URL still work. The exact current revision is recorded in Package.swift/Package.resolved and Commandore's ios/project.yml.
+Wokintosh 2.2.2 bundles FleetBridge 0.2.1 and collector 2.1.3. The update enables an opt-in [Rex status adapter](https://github.com/anandman/fleetbridge/blob/0.2.1/docs/PROVIDERS.md#rex-osc-7501-pilot-on-linux) on Linux collector hosts. Existing collectors and Commandore clients keep using protocol 1. Each client pins its FleetBridge revision independently in its project files. The original SDK 0.1.0 tag and old repository URL still resolve.
 
 ## Build and bundle
 
