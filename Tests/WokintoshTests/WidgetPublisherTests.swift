@@ -1,5 +1,5 @@
 import XCTest
-import CommandoreCore
+import FleetBridgeCore
 @testable import Wokintosh
 
 final class MemoryPublisherCredentials:PublisherCredentialStore {

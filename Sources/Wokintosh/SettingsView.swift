@@ -1,6 +1,6 @@
 import AppKit
 import SwiftUI
-import CommandoreCore
+import FleetBridgeCore
 
 struct SettingsView: View {
     @ObservedObject var store: DashboardStore

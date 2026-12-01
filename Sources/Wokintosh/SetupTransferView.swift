@@ -1,7 +1,7 @@
 import AppKit
 import SwiftUI
 import UniformTypeIdentifiers
-import CommandoreCore
+import FleetBridgeCore
 
 struct SetupImportSelection:Identifiable {
     let id=UUID()

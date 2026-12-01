@@ -1,13 +1,12 @@
 {
-  "originHash" : "25876f21026e9b2cfd257e5a6a625e569494a9a20ef4fcf158a061bc7f23623d",
+  "originHash" : "1fe5f100689550e0f3aa7ff5ef601d4cb1143df970104e86366a3100c896d7d1",
   "pins" : [
     {
-      "identity" : "commandore-core",
+      "identity" : "fleetbridge",
       "kind" : "remoteSourceControl",
-      "location" : "https://github.com/anandman/commandore-core.git",
+      "location" : "https://github.com/anandman/fleetbridge.git",
       "state" : {
-        "revision" : "e7e32475798ce8d4fe0ac8e1ec8ea897d68c39a2",
-        "version" : "0.1.0"
+        "revision" : "d377e6f37d9befac3863f3dc8d327c6924e235c3"
       }
     },
     {

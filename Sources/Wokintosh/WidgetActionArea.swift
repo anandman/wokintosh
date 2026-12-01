@@ -1,5 +1,5 @@
 import SwiftUI
-import CommandoreCore
+import FleetBridgeCore
 
 /// Wrap only content without other controls, so playback and Review keep their own actions.
 struct WidgetActionArea<Content:View>:View {

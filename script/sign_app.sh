@@ -4,6 +4,10 @@ set -euo pipefail
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 APP="${1:?Pass the staged app bundle}"
 : "${WOKINTOSH_SIGNING_IDENTITY:?Set a Developer ID Application certificate fingerprint}"
+HELPER="$APP/Contents/Helpers/fleetbridge"
+[[ -f "$HELPER" ]] || { printf 'Missing FleetBridge helper.\n' >&2; exit 1; }
+codesign --force --sign "$WOKINTOSH_SIGNING_IDENTITY" --identifier dev.fleetbridge.service --options runtime --timestamp "$HELPER"
+python3 "$ROOT_DIR/script/stage_fleetbridge.py" --refresh-manifest "$APP/Contents/Resources/FleetBridge" --runtime "$HELPER"
 FRAMEWORK="$APP/Contents/Frameworks/Sparkle.framework"
 [[ -f "$FRAMEWORK/Versions/B/Autoupdate" ]] || { printf 'Missing Sparkle framework.\n' >&2; exit 1; }
 for code in "$FRAMEWORK/Versions/B/Autoupdate" "$FRAMEWORK/Versions/B/Updater.app" "$FRAMEWORK/Versions/B/XPCServices/Downloader.xpc" "$FRAMEWORK/Versions/B/XPCServices/Installer.xpc"; do

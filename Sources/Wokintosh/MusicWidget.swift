@@ -1,5 +1,5 @@
 import SwiftUI
-import CommandoreCore
+import FleetBridgeCore
 
 struct MusicWidget: View {
     @ObservedObject var store:DashboardStore

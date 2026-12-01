@@ -1,5 +1,5 @@
 import SwiftUI
-import CommandoreCore
+import FleetBridgeCore
 
 struct WeatherWidgetSettings: View {
     @ObservedObject var store: DashboardStore

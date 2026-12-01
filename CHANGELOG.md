@@ -1,5 +1,12 @@
 # Changelog
 
+## 2.2.0 — 2026-12-01
+
+- Add the independent FleetBridge user service for SSH/local collection, machine configuration and durable shared Agent state. Keep publishing and collection active after Wokintosh closes.
+- Publish service-owned Fleet/Agent lists independently of dashboard widgets, preserving pairing, selected IDs and existing review/Blocked/background-role state during one-time migration.
+- Use authenticated loopback administration, revision-checked configuration, ordered snapshots and recoverable mobile publishing; retain desktop collection/admin when publishing is temporarily unavailable.
+- Bundle and sign the pinned backend executable and canonical unchanged 2.1.2 collector; preserve native source-side Music/Calendar readers and permissions. Commandore 1.0.1 remains Alpha.
+
 ## 2.1.3
 
 - Extract the portable Swift models and canonical unchanged 2.1.2 collector into Commandore Core 0.1.0; consume immutable GitHub dependencies in dashboard builds and release packaging.

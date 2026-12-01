@@ -15,7 +15,7 @@ jobs:
           persist-credentials: false
       - name: Validate distribution scripts
         run: python3 -m unittest discover -s script/tests -v
-      - name: Test dashboard and transport against published Core
+      - name: Test dashboard against pinned FleetBridge
         run: swift test --scratch-path "$RUNNER_TEMP/wokintosh-build"
       - name: Build the release candidate
         env:

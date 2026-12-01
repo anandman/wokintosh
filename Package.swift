@@ -5,16 +5,16 @@ let package = Package(
     products: [.executable(name: "Wokintosh", targets: ["Wokintosh"])],
     dependencies: [
         .package(url: "https://github.com/sparkle-project/Sparkle", exact: "2.10.1"),
-        .package(url: "https://github.com/anandman/commandore-core.git", exact: "0.1.0")
+        .package(url: "https://github.com/anandman/fleetbridge.git", revision: "d377e6f37d9befac3863f3dc8d327c6924e235c3")
     ],
     targets: [
-        .target(name:"WokintoshMacTransport",dependencies:[.product(name:"CommandoreCore",package:"commandore-core")]),
-        .executableTarget(name: "Wokintosh", dependencies: ["WokintoshMacTransport",
-            .product(name:"CommandoreCore",package:"commandore-core"),
-            .product(name:"CollectorResources",package:"commandore-core"),
+        .executableTarget(name: "Wokintosh", dependencies: [
+            .product(name:"FleetBridgeMacTransport",package:"fleetbridge"),
+            .product(name:"FleetBridgeHosting",package:"fleetbridge"),
+            .product(name:"FleetBridgeCore",package:"fleetbridge"),
+            .product(name:"CollectorResources",package:"fleetbridge"),
             .product(name: "Sparkle", package: "Sparkle")], resources: [.process("Resources")],
             linkerSettings: [.unsafeFlags(["-Xlinker", "-rpath", "-Xlinker", "@executable_path/../Frameworks"])]),
-        .testTarget(name: "WokintoshMacTransportTests", dependencies: ["WokintoshMacTransport", .product(name:"CommandoreCore",package:"commandore-core")]),
-        .testTarget(name: "WokintoshTests", dependencies: ["Wokintosh", .product(name:"CommandoreCore",package:"commandore-core")])
+        .testTarget(name: "WokintoshTests", dependencies: ["Wokintosh", .product(name:"FleetBridgeRuntime",package:"fleetbridge"), .product(name:"FleetBridgeCore",package:"fleetbridge")])
     ], swiftLanguageModes: [.v5]
 )

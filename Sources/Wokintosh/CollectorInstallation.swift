@@ -1,6 +1,6 @@
 import Combine
 import Foundation
-import CommandoreCore
+import FleetBridgeCore
 
 enum CollectorInstallationTarget: Identifiable, Equatable {
     case localObserver

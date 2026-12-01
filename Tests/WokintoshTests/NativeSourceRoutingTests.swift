@@ -1,6 +1,6 @@
 import EventKit
 import XCTest
-import CommandoreCore
+import FleetBridgeCore
 @testable import Wokintosh
 
 @MainActor final class NativeSourceRoutingTests:XCTestCase {

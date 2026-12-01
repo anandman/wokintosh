@@ -1,5 +1,5 @@
 import AppKit
-import CommandoreCore
+import FleetBridgeCore
 
 /// Check before constructing DashboardStore so another copy cannot save stale settings.
 @MainActor enum AppInstanceGuard {

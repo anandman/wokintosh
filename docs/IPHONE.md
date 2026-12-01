@@ -1,7 +1,9 @@
-# iPhone and iPad companion: Commandore
+# iPhone and iPad companion: Commandore Alpha
 
-The mobile app and its widgets have moved to [anandman/commandore](https://github.com/anandman/commandore).
+The mobile app and its interactive Agent widgets live in [anandman/commandore](https://github.com/anandman/commandore). Use its [build, signing, installation, pairing and widget guide](https://github.com/anandman/commandore/blob/main/docs/INSTALL.md). Source installation currently requires your own Xcode development account.
 
-Use its [build, signing, installation, pairing and widget guide](https://github.com/anandman/commandore/blob/main/docs/INSTALL.md). Commandore is a new app identity and requires fresh pairing and widgets. Keep the previous Wokintosh mobile app until the replacement is verified.
+Wokintosh 2.2 automatically installs FleetBridge, which owns collection, shared agent state and independent Agent lists. Configure publishing, filters, pairing and optional Agent controls in **Settings → iPhone & iPad**. Publishing and remote controls are off by default. The default **Fleet** list requires no dashboard Agents widget; Wokintosh may close while FleetBridge keeps running. Keep the publishing Mac awake and signed in, with Tailscale connected.
 
-Wokintosh still publishes selected Agent widgets from **Settings → iPhone & iPad**, with publishing and Agent controls off by default. The current Mac publisher remains the state authority and must stay running. This repository no longer contains a mobile Xcode project.
+Existing Commandore pairing and published list IDs survive the service migration. If the old list was already deleted, choose Fleet in the app and widget settings. Moving from the retired Wokintosh mobile app to Commandore still requires fresh pairing/widgets because those are separate app identities. Keep that old app until its replacement is verified.
+
+This repository contains only the Mac dashboard. The iOS app is Alpha; its native/compact redesign, notifications and additional mobile features are later work.

@@ -1,6 +1,6 @@
 import Foundation
-import CommandoreCore
-import WokintoshMacTransport
+import FleetBridgeCore
+import FleetBridgeMacTransport
 
 enum RemoteInstaller {
     static func install(host: RemoteHost, collectorURL: URL,
