@@ -1,7 +1,7 @@
 import Combine
 import EventKit
 import XCTest
-import WokintoshCore
+import CommandoreCore
 @testable import Wokintosh
 
 @MainActor

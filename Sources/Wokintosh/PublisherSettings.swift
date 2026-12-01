@@ -1,7 +1,7 @@
 import AppKit
 import SwiftUI
 import CoreImage.CIFilterBuiltins
-import WokintoshCore
+import CommandoreCore
 
 struct PublisherSettingsView:View {
     @ObservedObject var store:DashboardStore
@@ -11,7 +11,7 @@ struct PublisherSettingsView:View {
     @State private var showPairing=false
     var body:some View {
         Form {
-            Section("Wokintosh on your iPhone or iPad") {
+            Section("Commandore on your iPhone or iPad") {
                 Toggle("Publish selected widgets",isOn:Binding(get:{publisher.options.enabled},set:{value in change{$0.enabled=value}}))
                 Text(publisher.status).foregroundStyle(publisher.options.enabled ? .primary : .secondary)
                 Text("Your iPhone or iPad can read selected Agent widgets over your private Tailscale network. Keep Wokintosh and this Mac running; the dashboard window can be closed.")
@@ -50,7 +50,7 @@ struct PublisherSettingsView:View {
                     if showPairing,let pairing=try? publisher.pairing(),let data=try? pairing.encoded(),let image=qr(data) {
                         Image(nsImage:image).interpolation(.none).resizable().frame(width:230,height:230)
                             .padding(12).background(.white).accessibilityLabel("Private Wokintosh device pairing code")
-                        Text("Scan this in Wokintosh on your iPhone or iPad. This code grants access to published widgets and any enabled Agent controls; keep it private.").font(.caption).foregroundStyle(.secondary)
+                        Text("Scan this in Commandore on your iPhone or iPad. This code grants access to published widgets and any enabled Agent controls; keep it private.").font(.caption).foregroundStyle(.secondary)
                     }
                     Button("Change access key") {perform {try publisher.rotateCredential();showPairing=false;store.publishWidgets()}}
                     Text("Changing the key requires pairing your device again. Stopping publishing prevents new access; your device may retain its last snapshot until it refreshes or you unpair it.").font(.caption).foregroundStyle(.secondary)

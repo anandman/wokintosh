@@ -1,5 +1,5 @@
 import SwiftUI
-import WokintoshCore
+import CommandoreCore
 
 struct BackgroundTaskSheet:View {
     @ObservedObject var store:DashboardStore
@@ -38,7 +38,7 @@ struct BackgroundTaskSheet:View {
             HStack {Spacer();Button("Done") {dismiss()}.keyboardShortcut(.defaultAction)}
         }.padding(20).frame(width:560,height:510).background(Color.retroPaper).foregroundStyle(.black).preferredColorScheme(.light)
     }
-    private func taskView(_ task:WokintoshCore.BackgroundTask,row:SessionRow)->some View {
+    private func taskView(_ task:CommandoreCore.BackgroundTask,row:SessionRow)->some View {
         VStack(alignment:.leading,spacing:7) {
             Text(task.label).font(retroFont(17)).textSelection(.enabled)
             Text(task.kind.capitalized+" · "+(task.status.isActive && !task.isVerified(at:Date()) ? "Unverified" : task.status.label)+" · "+task.id)

@@ -1,5 +1,5 @@
 import SwiftUI
-import WokintoshCore
+import CommandoreCore
 
 struct AgentWidget: View {
     @ObservedObject var store: DashboardStore

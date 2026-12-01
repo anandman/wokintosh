@@ -15,7 +15,7 @@ BUILD_BINARY="$(swift build -c "$CONFIGURATION" --scratch-path "$BUILD_DIR" --sh
 mkdir -p "$APP_BUNDLE/Contents/MacOS" "$APP_BUNDLE/Contents/Resources"
 cp "$BUILD_BINARY" "$APP_BUNDLE/Contents/MacOS/Wokintosh"
 chmod +x "$APP_BUNDLE/Contents/MacOS/Wokintosh"
-cp "$ROOT_DIR/collector/wokintosh_agent.py" "$APP_BUNDLE/Contents/Resources/wokintosh_agent.py"
+python3 "$ROOT_DIR/script/stage_collector.py" "$(dirname "$BUILD_BINARY")" "$APP_BUNDLE/Contents/Resources/wokintosh_agent.py"
 cp "$ROOT_DIR/Sources/Wokintosh/Resources/Wokintosh.icns" "$APP_BUNDLE/Contents/Resources/Wokintosh.icns"
 RESOURCE_BUNDLE="$(dirname "$BUILD_BINARY")/Wokintosh_Wokintosh.bundle"
 source "$ROOT_DIR/script/sparkle.sh"

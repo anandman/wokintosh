@@ -1,11 +1,11 @@
-# Wokintosh 2.1.2
+# Wokintosh 2.1.3
 
-Restore Claude session links when Remote Control is connected but observational hooks have not captured its bridge ID.
+Wokintosh remains the Mac dashboard. Its mobile companion is now **Commandore**, with shared models and observational collectors maintained in **Commandore Core**.
 
-- **Live-session fallback.** The collector can read the exact Claude session's Remote Control ID from its local registry. Hook-provided IDs remain preferred. Mac, iPhone and iPad keep the tested `claude://code/{bridge-id}` target and HTTPS backup.
-- **Validated association.** The registered process must be live and match its owner, process-start token and host/PID namespace. Bounded reads reject malformed IDs, conflicting records, symlinks and nonregular files. Ended sessions remain unavailable until a new lifecycle event.
-- **Observational behavior.** Fallback metadata does not create agent rows, change status, enable Remote Control or grant permissions. It is rechecked each poll and is not persisted in collector caches. Claude's registry is undocumented, so unsupported metadata leaves links unavailable.
+- **Independent codebases.** Both clients consume the immutable Commandore Core 0.1.0 release. Mac builds and release archives embed its canonical collector rather than a second source copy.
+- **Commandore for iPhone and iPad.** The separate app retains existing Agent widgets, provider icons, session links and shared review/status controls, with a new rainbow keyboard-computer mark. Build/install instructions are at [anandman/commandore](https://github.com/anandman/commandore).
+- **Fresh mobile identity.** Commandore installs alongside the previous Wokintosh companion. Pair it again and add new Commandore widgets; keep the previous app until the replacement is verified. Existing Wokintosh mobile pairings keep working.
 
-Install the signed, notarized Mac update through **Check for Updates**, then use **Settings → Machines → Update All** for remote collectors and existing managed observers.
+The collector remains **2.1.2**, byte-for-byte unchanged; no collector update is needed. Existing layouts, source settings, publication choices, credentials and shared agent state remain compatible. Publishing still follows selected dashboard Agent widgets; independent publication and a standalone service are later work.
 
-The iPhone/iPad companion remains **2.1.0 (build 23)**. No mobile reinstall or re-pairing is needed; corrected links arrive through the publishing Mac's feed.
+Install this signed, notarized Mac update through **Check for Updates**. Commandore is a separate source-built development install, not a Sparkle or TestFlight update.

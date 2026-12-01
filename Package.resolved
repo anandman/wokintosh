@@ -1,6 +1,15 @@
 {
-  "originHash" : "37bdf1c7a3dc768987ab9087c3270b680e43cc3adf0a017142f1e3b26db5bc4e",
+  "originHash" : "25876f21026e9b2cfd257e5a6a625e569494a9a20ef4fcf158a061bc7f23623d",
   "pins" : [
+    {
+      "identity" : "commandore-core",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/anandman/commandore-core.git",
+      "state" : {
+        "revision" : "e7e32475798ce8d4fe0ac8e1ec8ea897d68c39a2",
+        "version" : "0.1.0"
+      }
+    },
     {
       "identity" : "sparkle",
       "kind" : "remoteSourceControl",

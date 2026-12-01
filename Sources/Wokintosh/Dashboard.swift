@@ -1,6 +1,6 @@
 import AppKit
 import SwiftUI
-import WokintoshCore
+import CommandoreCore
 
 struct DashboardCanvas: View {
     @ObservedObject var store: DashboardStore

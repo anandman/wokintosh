@@ -1,10 +1,10 @@
 import AppKit
 import Combine
 import Foundation
-import WokintoshCore
+import CommandoreCore
 import WokintoshMacTransport
 
-typealias DashboardWidget = WokintoshCore.Widget
+typealias DashboardWidget = CommandoreCore.Widget
 
 enum SettingsTab: String, CaseIterable, Identifiable {
     case widgets, connections, machines, phone, display, updates

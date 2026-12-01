@@ -36,33 +36,21 @@ Existing sessions are discovered automatically. Optional observer hooks improve 
 
 ## iPhone and iPad widgets
 
-**Wokintosh 2.0 and later** provide private mobile publishing and an iPhone/iPad companion. See the [release notes](RELEASE_NOTES.md).
+The mobile companion is now **[Commandore](https://github.com/anandman/commandore)**, a separate iPhone/iPad app and interactive Agent widget. It retains the classic Mac styling, provider icons, session links and shared Done/Blocked/background controls. Medium and large widgets are available, plus full-width extra-large iPad widgets and the tall family where the system offers it.
 
-The universal iPhone/iPad app and medium/large Home Screen widgets are available as source builds for direct installation, including a full-width extra-large iPad widget and a tall option where iOS/iPadOS 27+ offers it. Session taps open the official app directly; missing or failed links show details. The download above installs the Mac app; build and install the mobile companion separately with Xcode. See the [build, installation and pairing guide](docs/IPHONE.md).
-
-<p>
-  <img src="docs/images/ios-app.png" alt="Wokintosh iPhone app with classic Mac styling, fictional Claude and Codex sessions, and Done review controls" width="260">
-  <img src="docs/images/ios-widget-large.png" alt="Large Agent widget with matching provider icons and a Done checkmark" width="300">
-</p>
-
-![Full-width iPad Agent widget with fictional sessions](docs/images/ios-widget-ipad.png)
-
-*Current UI rendered with fictional preview data. [More widget sizes and dark appearance](docs/IPHONE.md#preview-gallery).*
-
-### Build with your own Xcode account
-
-Until distribution is arranged, the iOS/iPadOS app is **roll your own**. You need a Mac with **Xcode 27+**, an Apple Account signed into Xcode, and an iPhone/iPad running **iOS/iPadOS 17+**.
+Build the mobile app from the [Commandore repository](https://github.com/anandman/commandore); the Mac download above installs only Wokintosh. Until TestFlight distribution is arranged, mobile installation requires your own Xcode development account.
 
 ```sh
-git clone https://github.com/anandman/wokintosh.git
-cd wokintosh
-cp iOS/Config/Signing.local.xcconfig.example iOS/Config/Signing.local.xcconfig
-open iOS/WokintoshPhone.xcodeproj
+git clone https://github.com/anandman/commandore.git
+cd commandore
+cp ios/Config/Signing.local.xcconfig.example ios/Config/Signing.local.xcconfig
+xcodegen generate --spec ios/project.yml
+open ios/Commandore.xcodeproj
 ```
 
-Edit the copied, Git-ignored configuration with your **Team ID**, a unique **app bundle ID** and your **App Group ID**. Select the **WokintoshPhone** scheme and your connected device, resolve signing for both the app and widget, and choose **Run**. The checked-in project needs no XcodeGen step. Free Personal Team installs expire after seven days; see [Apple's account limits](https://developer.apple.com/help/account/basics/about-your-developer-account).
+Set your development team in the ignored local configuration, choose the **Commandore** scheme and your trusted device, and resolve signing for both the app and widget. Use **Xcode 27+**, **XcodeGen 2.46+**, and **iOS/iPadOS 17+**. See the [complete build, signing, pairing and widget guide](https://github.com/anandman/commandore/blob/main/docs/INSTALL.md).
 
-Install Wokintosh 2.0 or later on the publishing Mac. To build it yourself, use `script/build_and_run.sh --build-only`, then quit the older app and open the staged app path it prints. The [complete guide](docs/IPHONE.md) covers identifiers, capabilities, Developer Mode, wireless installation, pairing and adding widgets. TestFlight distribution is a future decision.
+Commandore has a fresh app identity. It installs alongside the old Wokintosh mobile app and needs fresh pairing and widgets. Keep the old app until you have verified its replacement. [Interface previews](https://github.com/anandman/commandore#preview-gallery) use fictional sessions.
 
 ### Private publishing and controls
 
@@ -79,6 +67,12 @@ Antigravity and OpenCode use their official logos on Mac and mobile, including t
 Session links come from each collector. Claude opens with `claude://code/{bridge-id}`, with HTTPS as a backup. Observational hooks capture its Remote Control bridge ID from `CLAUDE_CODE_BRIDGE_SESSION_ID` (Claude Code v2.1.199+) when available. If hooks have not captured an ID, the collector can use Claude's local live-session registry as a best-effort fallback, matching the exact session, process owner, process start and host/PID namespace. That registry is undocumented and may change; stale, conflicting or unsupported records leave the link unavailable. Remote Control must be connected. Wokintosh does not enable it or change `remoteControlAtStartup` automatically. Codex uses `codex://threads/{thread-id}` with the original thread UUID; this iOS route was verified on the initial user’s setup and remains an undocumented mobile contract. Missing links stay unavailable rather than guessing another session.
 
 Publishing choices and pairing credentials stay on their device and are excluded from setup exports and templates. Importing a setup requires selecting its widgets for publication again. Stop publishing to prevent new access; unpair in the companion app to clear its retained snapshot.
+
+## Codebase boundaries
+
+This repository owns the macOS dashboard, native sources, SSH transport and current publishing/state authority. [Commandore Core](https://github.com/anandman/commandore-core) owns the portable Swift models and canonical observational collectors; [Commandore](https://github.com/anandman/commandore) owns the mobile app and widgets. Consumers pin Core **0.1.0** from GitHub and build without adjacent checkouts. See [integration details](docs/INTEGRATION.md).
+
+This extraction keeps publishing tied to selected dashboard Agent widgets. Removing one still removes its published list. A standalone shared service and independent agent publication are a later milestone, along with a native Mac agent app, OSC 7501 and notifications.
 
 ## Remote Now Playing and Calendar
 

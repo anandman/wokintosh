@@ -1,5 +1,5 @@
 import XCTest
-import WokintoshCore
+import CommandoreCore
 @testable import Wokintosh
 
 final class MemoryPublisherCredentials:PublisherCredentialStore {

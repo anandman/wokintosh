@@ -1,5 +1,5 @@
 import AppKit
-import WokintoshCore
+import CommandoreCore
 
 /// The workspace boundary is invoked only by an explicit widget/settings action.
 @MainActor struct WidgetActionExecutor {

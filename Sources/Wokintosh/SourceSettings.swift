@@ -1,6 +1,6 @@
 import AppKit
 import SwiftUI
-import WokintoshCore
+import CommandoreCore
 
 struct ConnectionsSettingsView: View {
     @ObservedObject var store: DashboardStore
