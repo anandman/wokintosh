@@ -12,7 +12,7 @@ class CollectorStagingTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             products = root / "Products"
-            resource = products / "CommandoreCore_CollectorResources.bundle/Contents/Resources/wokintosh_agent.py"
+            resource = products / "FleetBridge_CollectorResources.bundle/Contents/Resources/wokintosh_agent.py"
             resource.parent.mkdir(parents=True)
             resource.write_bytes(b"macOS bundle collector")
             target = root / "App.app/Contents/Resources/wokintosh_agent.py"
@@ -26,7 +26,7 @@ class CollectorStagingTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             products = root / "Build Products"
-            resource = products / "CommandoreCore_CollectorResources.bundle/wokintosh_agent.py"
+            resource = products / "FleetBridge_CollectorResources.bundle/wokintosh_agent.py"
             resource.parent.mkdir(parents=True)
             resource.write_bytes(b"#!/usr/bin/env python3\nprint('fixture')\n")
             target = root / "A Test App.app/Contents/Resources/wokintosh_agent.py"

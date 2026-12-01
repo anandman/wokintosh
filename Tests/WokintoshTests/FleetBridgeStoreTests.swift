@@ -8,6 +8,9 @@ import FleetBridgeRuntime
         var engine=AgentStateEngine()
         var unavailable=false
         var fetches=0;var configurations=0
+        var deferFetch=false
+        var pendingFetch:CheckedContinuation<FleetBridgeSnapshot,Never>?
+        var savedFetch:FleetBridgeSnapshot?
         func connect(bootstrap:()throws->ServiceBootstrap)async throws->FleetBridgeSnapshot {
             if unavailable {throw FleetBridgeError.unavailable}
             if engine.state.migration==nil {
@@ -15,7 +18,14 @@ import FleetBridgeRuntime
             }
             return engine.snapshot
         }
-        func fetch()async throws->FleetBridgeSnapshot {fetches+=1;if unavailable {throw FleetBridgeError.unavailable};return engine.snapshot}
+        func fetch()async throws->FleetBridgeSnapshot {
+            fetches+=1;if unavailable {throw FleetBridgeError.unavailable}
+            if deferFetch {
+                savedFetch=engine.snapshot
+                return await withCheckedContinuation {pendingFetch=$0}
+            }
+            return engine.snapshot
+        }
         func configure(_ next:FleetBridgeConfiguration,expectedRevision:UUID)async throws->FleetBridgeSnapshot {
             try Task.checkCancellation();configurations+=1;try engine.updateConfiguration(next,expectedRevision:expectedRevision);return engine.snapshot
         }
@@ -61,6 +71,18 @@ import FleetBridgeRuntime
         try await store.performServiceAgentAction(.reviewDone,rowID:row.id)
         XCTAssertTrue(service.engine.state.completions.pending.isEmpty)
         XCTAssertEqual(try service.engine.feed().widgets.first?.agents?.doneCount,0)
+        XCTAssertTrue(store.rows(for:widget).isEmpty)
+    }
+    func testDelayedRefreshCannotRestoreReviewedNotice()async throws {
+        let (store,service,_)=try fixture();await store.refresh()
+        let widget=Widget(kind:.agents,frame:WidgetFrame(x:0,y:0,width:1,height:1))
+        let row=try XCTUnwrap(store.rows(for:widget).first)
+        service.deferFetch=true
+        let refresh=Task {await store.refresh()}
+        while service.pendingFetch==nil {await Task.yield()}
+        try await store.performServiceAgentAction(.reviewDone,rowID:row.id)
+        service.pendingFetch?.resume(returning:try XCTUnwrap(service.savedFetch));service.pendingFetch=nil
+        await refresh.value
         XCTAssertTrue(store.rows(for:widget).isEmpty)
     }
     func testUnavailableServiceShowsCachedOfflineWithoutSecondPoller()async throws {

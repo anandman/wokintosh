@@ -1,35 +1,35 @@
-# Three-repository integration
+# Component integration
 
-| Repository | Owns | Dependency |
+| Repository | Owns | Dependencies |
 | --- | --- | --- |
-| [wokintosh](https://github.com/anandman/wokintosh) | Mac dashboard, native sources, SSH transport, current publisher and shared state | Commandore Core exact 0.1.0; Sparkle exact 2.10.1 |
-| [commandore](https://github.com/anandman/commandore) | Universal iPhone/iPad app and Agent widget extension | Commandore Core exact 0.1.0 |
-| [commandore-core](https://github.com/anandman/commandore-core) | Portable models and observational collectors | No client dependency |
+| [wokintosh](https://github.com/anandman/wokintosh) | Mac dashboard, native source readers/consent, weather, updater | Immutable FleetBridge revision; Sparkle 2.10.1 |
+| [commandore](https://github.com/anandman/commandore) | iPhone/iPad app and WidgetKit extension, currently Alpha | Same immutable FleetBridge revision, Core product only |
+| [fleetbridge](https://github.com/anandman/fleetbridge) | Collectors, shared models, Mac transport, service/state and user installation | No client dependency |
 
-Core 0.1.0 is commit `e7e32475798ce8d4fe0ac8e1ec8ea897d68c39a2`. Its collector remains version **2.1.2**, with whole-file SHA-256 `85bb8785fcd1824771834732dd99355c1e4bc3a38c17c7247a93544a42805a3b`. Existing installations do not need a collector update for this extraction. Collector versioning is independent of dashboard and SDK versions.
+FleetBridge 0.2.0 retains collector 2.1.2, whole-file SHA-256 `85bb8785fcd1824771834732dd99355c1e4bc3a38c17c7247a93544a42805a3b`. No remote collector update is needed for this service refactor. The original SDK 0.1.0/tag and old repository URL still work. The exact current revision is recorded in Package.swift/Package.resolved and Commandore's ios/project.yml.
 
-The initial Commandore source is commit `e9a3f4cbc49f9cea05b320a5c5b2d40d7c07bf53`.
+## Build and bundle
 
-The source baseline is Wokintosh `8466f16b0fc8f8f3a2ae798313383f100ee82ac5`. Portable Core and collector code moved to Commandore Core; three Mac transport tests remain with this app. Mobile source, tests, artwork and signing/install tooling moved to Commandore. The new Commandore mark and product identity are the intentional mobile UI changes. Existing schemaVersion 1, HTTP paths, wire identifiers, collector command names, installation paths and observational hook markers remain compatible.
+Fresh clones need no adjacent repository. SwiftPM resolves the pinned backend. The dashboard's build helper reads that resolved checkout, verifies its Git revision, separately builds its `fleetbridge` executable and stages:
 
-## Reproduce
+- `Contents/Helpers/fleetbridge`: signed executable, no Python/resource files in the code directory.
+- `Contents/Resources/FleetBridge`: canonical collector and manifest with backend revision, protocol/runtime version and runtime/collector SHA-256 hashes.
+- `Contents/Resources/wokintosh_agent.py`: matching collector resource for explicit remote installation and observer updates.
 
-Clone each repository independently. No symlinks, sibling paths, SwiftPM mirrors or source overrides are needed.
+Sign the helper with identifier `dev.fleetbridge.service`, refresh its manifest hash after signing, then sign the parent app. `script/sign_app.sh` handles this and the nested Sparkle components inside-out. Signing must not change the collector or its digest. `script/stage_fleetbridge.py` rejects a mismatched checkout or collector before replacing a staged candidate. Development builds use ad-hoc signing; distribution uses the existing Developer ID/notarization/Sparkle workflow.
 
-```sh
-git clone https://github.com/anandman/wokintosh.git
-cd wokintosh
-swift test --scratch-path /private/tmp/wokintosh-integration-build
-python3 -m unittest discover -s script/tests -v
-WOKINTOSH_CONFIGURATION=release ./script/build_and_run.sh --build-only
-```
+## Authority and lifecycle
 
-The dashboard and transport suites contain **105 tests**. The script suite contains **8 tests**. The build stages the collector from the resolved package's `CollectorResources` bundle into the existing app-resource location. Packaging and release scripts use that staged resource, never a second collector source tree.
+FleetBridge installs one private versioned runtime under `~/Library/Application Support/FleetBridge`, with a per-user LaunchAgent named `dev.fleetbridge.service`. It starts at login and restarts after a crash. Compatible equal/newer versions are reused; clients cannot silently downgrade the shared installation. Failed upgrades restore previous executable/launch metadata and retain service data.
 
-Run Core's **200 Swift**, **269 collector** and archive tests using its README. Run Commandore's **28 Simulator** and **7 script** tests using its README; generate its Xcode project first. Its source identity is version **1.0.0/build 1**, with app `dev.commandore.mobile`, extension `dev.commandore.mobile.agents`, App Group `group.dev.commandore.mobile.shared` and the `commandore` URL scheme. Device builds validate matching signed App Group/Keychain capabilities before installation. Development teams and credentials stay in ignored local configuration.
+Only FleetBridge writes live machine configuration and shared agent bookkeeping. Local configuration uses revision-checked transactions; actions use the same stale/idempotent receipts as mobile. The dashboard shows cached readings offline when the service is unavailable, without starting another poller. Explicit collector installation/update remains an operation chosen in Machines, using FleetBridge's shared transport.
 
-## Runtime boundary
+First migration privately backs up legacy client inputs, stops the old publisher, imports machines/trackers/background roles and preserves the publisher ID/key. Selected mobile list IDs and filters survive; a persistent Fleet view exists independently of dashboard widgets. With 128 old selected lists, all IDs remain published and Fleet is initially unpublished to respect the 128-list wire limit. Existing Commandore and legacy protocol 1 pairings remain valid. Commandore still uses a different identity from the retired Wokintosh mobile app.
 
-Wokintosh remains the authority for polling, publishing, completion review and manual/background annotations. Commandore uses the unchanged private pairing/control protocol. Fresh identity means fresh pairing and widgets; it does not inherit Wokintosh mobile storage or credentials. The previous mobile app can remain installed during verification.
+A one-shot private bootstrap transfers the existing key to the service's Keychain item. Missing/denied credentials leave setup incomplete rather than silently replacing the key. Durable migration receipts make retries safe and prevent a stale client layout replacing later service changes. Private migration/cache/state material is excluded from setup exports and Git.
 
-Publishing still requires selected dashboard Agent widgets. A standalone service in Commandore Core will remove that dependency in a later milestone. No service executable, native Mac agent app, OSC 7501, notifications or conversational control is introduced here.
+## Interfaces and native sources
+
+Mobile publishing stays opt-in, with the existing private Tailscale Serve HTTPS 9443 route to loopback 8787. Mobile keys authorize only published feeds and explicitly enabled agent bookkeeping; administration uses a separate ephemeral loopback port and private credential. Never forward that administration port.
+
+System and native shared-source payloads pass through FleetBridge without protocol changes. Wokintosh retains local Music/Calendar readers and permission prompts on source Macs; those source apps must remain running. Display-side Wokintosh may close while Agent collection/publishing continues. Remote music control, OSC 7501, notifications and Commandore's future presentation changes are deferred.

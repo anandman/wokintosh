@@ -16,6 +16,8 @@ mkdir -p "$APP_BUNDLE/Contents/MacOS" "$APP_BUNDLE/Contents/Resources"
 cp "$BUILD_BINARY" "$APP_BUNDLE/Contents/MacOS/Wokintosh"
 chmod +x "$APP_BUNDLE/Contents/MacOS/Wokintosh"
 python3 "$ROOT_DIR/script/stage_collector.py" "$(dirname "$BUILD_BINARY")" "$APP_BUNDLE/Contents/Resources/wokintosh_agent.py"
+python3 "$ROOT_DIR/script/stage_fleetbridge.py" --root "$ROOT_DIR" --scratch "$BUILD_DIR" --configuration "$CONFIGURATION" \
+    --destination "$APP_BUNDLE/Contents/Resources/FleetBridge" --runtime "$APP_BUNDLE/Contents/Helpers/fleetbridge" --collector-resource "$APP_BUNDLE/Contents/Resources/wokintosh_agent.py"
 cp "$ROOT_DIR/Sources/Wokintosh/Resources/Wokintosh.icns" "$APP_BUNDLE/Contents/Resources/Wokintosh.icns"
 RESOURCE_BUNDLE="$(dirname "$BUILD_BINARY")/Wokintosh_Wokintosh.bundle"
 source "$ROOT_DIR/script/sparkle.sh"
@@ -61,6 +63,8 @@ PYUPDATES
 fi
 # Cloud-synced source resources can carry Finder metadata. Clean only the staged app.
 xattr -cr "$APP_BUNDLE"
+codesign --force --sign - --identifier dev.fleetbridge.service "$APP_BUNDLE/Contents/Helpers/fleetbridge"
+python3 "$ROOT_DIR/script/stage_fleetbridge.py" --refresh-manifest "$APP_BUNDLE/Contents/Resources/FleetBridge" --runtime "$APP_BUNDLE/Contents/Helpers/fleetbridge"
 codesign --force --sign - "$APP_BUNDLE"
 case "$MODE" in
     --build-only) printf '%s\n' "$APP_BUNDLE" ;;

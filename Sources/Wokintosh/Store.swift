@@ -84,7 +84,7 @@ enum SettingsTab: String, CaseIterable, Identifiable {
            let cached=try? JSONDecoder().decode(FleetBridgeSnapshot.self,from:data),cached.protocolVersion==1,cached.state.configuration.isValid {
             serviceSnapshot=cached;feeds=cached.state.feeds
             for id in feeds.keys {feeds[id]?.error="Waiting for FleetBridge"}
-            var state=cached.state;state.feeds=feeds;serviceSnapshot=FleetBridgeSnapshot(state:state,epoch:cached.epoch,versions:cached.versions)
+            var state=cached.state;state.feeds=feeds;serviceSnapshot=FleetBridgeSnapshot(state:state,epoch:cached.epoch,versions:cached.versions,authorityID:cached.authorityID,sequence:cached.sequence)
         }
         startupMessage=loadNotice.map { AppMessage(title:"Saved Layout Could Not Be Read",message:$0,isError:true) }
         selectedID = loaded.widgets.first?.id

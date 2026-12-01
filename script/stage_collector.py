@@ -5,7 +5,7 @@ import sys
 
 
 def stage(products, destination):
-    bundle = Path(products) / "CommandoreCore_CollectorResources.bundle"
+    bundle = Path(products) / "FleetBridge_CollectorResources.bundle"
     source = bundle / "Contents/Resources/wokintosh_agent.py"
     if not source.is_file():
         source = bundle / "wokintosh_agent.py"

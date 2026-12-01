@@ -17,8 +17,9 @@ import FleetBridgeHosting
     private let installer=ServiceInstaller()
     private var client:FleetBridgeClient?
     func connect(bootstrap:()throws->ServiceBootstrap)async throws->FleetBridgeSnapshot {
-        let directory=Bundle.main.bundleURL.appendingPathComponent("Contents/Helpers/FleetBridge",isDirectory:true)
-        _ = try await installer.ensureInstalled(ServiceArtifact(directory:directory))
+        let directory=Bundle.main.bundleURL.appendingPathComponent("Contents/Resources/FleetBridge",isDirectory:true)
+        let runtime=Bundle.main.bundleURL.appendingPathComponent("Contents/Helpers/fleetbridge")
+        _ = try await installer.ensureInstalled(ServiceArtifact(directory:directory,runtime:runtime))
         let snapshot=try await installer.migrateIfNeeded(bootstrap)
         client=try await installer.client();return snapshot
     }
@@ -95,6 +96,8 @@ extension DashboardStore {
         }
     }
     func applyServiceSnapshot(_ snapshot:FleetBridgeSnapshot) {
+        if let current=serviceSnapshot,let authority=current.authorityID,authority==snapshot.authorityID,
+           let old=current.sequence,let incoming=snapshot.sequence,incoming<old {return}
         serviceSnapshot=snapshot;feeds=snapshot.state.feeds;backgroundTaskRoles=snapshot.state.backgroundRoles
         applyingServiceState=true
         if document.remoteHosts != snapshot.state.configuration.machines {document.remoteHosts=snapshot.state.configuration.machines}
@@ -105,7 +108,7 @@ extension DashboardStore {
         if let cached=serviceSnapshot {
             var state=cached.state
             for id in state.feeds.keys {state.feeds[id]?.error="FleetBridge unavailable"}
-            serviceSnapshot=FleetBridgeSnapshot(state:state,epoch:cached.epoch,versions:cached.versions);feeds=state.feeds
+            serviceSnapshot=FleetBridgeSnapshot(state:state,epoch:cached.epoch,versions:cached.versions,authorityID:cached.authorityID,sequence:cached.sequence);feeds=state.feeds
         } else {for id in feeds.keys {feeds[id]?.error="FleetBridge unavailable"}}
     }
     func machinesDidChange(from previous:[RemoteHost]) {
