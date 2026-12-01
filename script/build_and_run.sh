@@ -23,7 +23,7 @@ if [[ "$CONFIGURATION" == release ]]; then
 from pathlib import Path
 import sys
 if str(Path.home()).encode() in Path(sys.argv[1]).read_bytes():
-    raise SystemExit("Distribution binary still contains a developer-home path.")
+    raise SystemExit("Distribution binary still contains a developer-home path. Use WOKINTOSH_BUILD_DIR outside your home directory.")
 PYPRIVACY
 fi
 python3 "$ROOT_DIR/script/stage_collector.py" "$(dirname "$BUILD_BINARY")" "$APP_BUNDLE/Contents/Resources/wokintosh_agent.py"

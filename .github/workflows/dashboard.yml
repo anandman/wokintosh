@@ -20,6 +20,6 @@ jobs:
       - name: Build the release candidate
         env:
           WOKINTOSH_CONFIGURATION: release
-          WOKINTOSH_BUILD_DIR: ${{ runner.temp }}/wokintosh-release-build
+          WOKINTOSH_BUILD_DIR: /private/tmp/wokintosh-release-build
           WOKINTOSH_STAGE_DIR: ${{ runner.temp }}/wokintosh-stage
         run: ./script/build_and_run.sh --build-only
