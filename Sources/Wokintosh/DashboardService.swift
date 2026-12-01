@@ -4,8 +4,19 @@ import FleetBridgeCore
 import FleetBridgeMacTransport
 import FleetBridgeHosting
 
+struct DashboardServiceConnection {
+    let snapshot:FleetBridgeSnapshot
+    let migrationConfirmed:Bool
+}
+struct PendingMachineEdit {
+    let id:UUID
+    var machines:[RemoteHost]
+    var baseRevision:UUID
+}
+
 @MainActor protocol DashboardServiceAccess:AnyObject {
-    func connect(bootstrap:()throws->ServiceBootstrap)async throws->FleetBridgeSnapshot
+    var warning:String? {get}
+    func connect(bootstrap:()throws->ServiceBootstrap)async throws->DashboardServiceConnection
     func fetch()async throws->FleetBridgeSnapshot
     func configure(_ next:FleetBridgeConfiguration,expectedRevision:UUID)async throws->FleetBridgeSnapshot
     func perform(_ command:AgentControlCommand,view:AgentView)async throws->FleetBridgeSnapshot
@@ -13,19 +24,40 @@ import FleetBridgeHosting
     func rotateKey()async throws
 }
 
+extension DashboardServiceAccess {var warning:String? {nil}}
+
 @MainActor final class LiveDashboardService:DashboardServiceAccess {
+    private(set) var warning:String?
     private let installer=ServiceInstaller()
     private var client:FleetBridgeClient?
-    func connect(bootstrap:()throws->ServiceBootstrap)async throws->FleetBridgeSnapshot {
+    func connect(bootstrap:()throws->ServiceBootstrap)async throws->DashboardServiceConnection {
         let directory=Bundle.main.bundleURL.appendingPathComponent("Contents/Resources/FleetBridge",isDirectory:true)
         let runtime=Bundle.main.bundleURL.appendingPathComponent("Contents/Helpers/fleetbridge")
         _ = try await installer.ensureInstalled(ServiceArtifact(directory:directory,runtime:runtime))
-        let snapshot=try await installer.migrateIfNeeded(bootstrap)
-        client=try await installer.client();return snapshot
+        let client=try await installer.client();self.client=client
+        do {
+            let snapshot=try await installer.migrateIfNeeded(bootstrap)
+            warning=(try? await client.status())?.problem
+            return DashboardServiceConnection(snapshot:snapshot,migrationConfirmed:true)
+        } catch {
+            let failure=error
+            let snapshot=try await client.snapshot()
+            // Authority may already have moved even if the mobile bind failed.
+            // Keep administration usable, but never acknowledge that handoff.
+            guard snapshot.state.migration != nil else {throw failure}
+            warning=(try? await client.status())?.problem ?? failure.localizedDescription
+            return DashboardServiceConnection(snapshot:snapshot,migrationConfirmed:false)
+        }
     }
     private func current()throws->FleetBridgeClient {guard let client else {throw FleetBridgeError.unavailable};return client}
-    func fetch()async throws->FleetBridgeSnapshot {try await current().snapshot()}
-    func configure(_ next:FleetBridgeConfiguration,expectedRevision:UUID)async throws->FleetBridgeSnapshot {try await current().configure(next,expectedRevision:expectedRevision)}
+    func fetch()async throws->FleetBridgeSnapshot {
+        let client=try current(),snapshot=try await client.snapshot()
+        warning=(try? await client.status())?.problem;return snapshot
+    }
+    func configure(_ next:FleetBridgeConfiguration,expectedRevision:UUID)async throws->FleetBridgeSnapshot {
+        let client=try current(),snapshot=try await client.configure(next,expectedRevision:expectedRevision)
+        warning=(try? await client.status())?.problem;return snapshot
+    }
     func perform(_ command:AgentControlCommand,view:AgentView)async throws->FleetBridgeSnapshot {try await current().perform(command,view:view)}
     func pairing()async throws->PhonePairing? {try await current().pairing()}
     func rotateKey()async throws {try await current().rotateKey()}
@@ -79,17 +111,19 @@ extension DashboardStore {
         guard let serviceAccess else {return}
         do {
             let snapshot:FleetBridgeSnapshot
-            if !serviceReady {
+            if !serviceReady || serviceNeedsActivation {
                 publisher.shutdown()
-                snapshot=try await serviceAccess.connect {
+                let connection=try await serviceAccess.connect {
                     try self.backUpServiceInputs();return try self.makeServiceBootstrap()
                 }
-                if let receipt=snapshot.state.migration {
+                snapshot=connection.snapshot
+                serviceNeedsActivation = !connection.migrationConfirmed
+                if connection.migrationConfirmed,let receipt=snapshot.state.migration {
                     try ServicePrivateFiles.write(JSONEncoder().encode(receipt),to:localServiceDirectory.appendingPathComponent("migration.json"),maximumBytes:16384)
                 }
                 serviceReady=true
             } else {snapshot=try await serviceAccess.fetch()}
-            applyServiceSnapshot(snapshot);serviceProblem=nil
+            applyServiceSnapshot(snapshot);serviceProblem=nil;serviceWarning=serviceAccess.warning
         } catch {
             serviceReady=false;serviceProblem=error.localizedDescription
             markServiceOffline()
@@ -100,7 +134,7 @@ extension DashboardStore {
            let old=current.sequence,let incoming=snapshot.sequence,incoming<old {return}
         serviceSnapshot=snapshot;feeds=snapshot.state.feeds;backgroundTaskRoles=snapshot.state.backgroundRoles
         applyingServiceState=true
-        if document.remoteHosts != snapshot.state.configuration.machines {document.remoteHosts=snapshot.state.configuration.machines}
+        if pendingMachineEdit==nil,document.remoteHosts != snapshot.state.configuration.machines {document.remoteHosts=snapshot.state.configuration.machines}
         applyingServiceState=false
         try? ServicePrivateFiles.write(JSONEncoder().encode(snapshot),to:localServiceDirectory.appendingPathComponent("cache.json"),maximumBytes:64*1024*1024)
     }
@@ -113,6 +147,8 @@ extension DashboardStore {
     }
     func machinesDidChange(from previous:[RemoteHost]) {
         guard usesService,!applyingServiceState,!document.previewMode,previous != document.remoteHosts,serviceSnapshot != nil else {return}
+        let base=pendingMachineEdit?.baseRevision ?? serviceSnapshot!.state.configuration.revision
+        pendingMachineEdit=PendingMachineEdit(id:UUID(),machines:document.remoteHosts,baseRevision:base)
         machineSaveTask?.cancel()
         machineSaveTask=Task { [weak self] in
             do {try await Task.sleep(for:.milliseconds(250))} catch {return}
@@ -122,11 +158,21 @@ extension DashboardStore {
     }
     func flushMachineChanges()async {
         machineSaveTask?.cancel();machineSaveTask=nil
-        guard usesService,!document.previewMode,let serviceAccess,let snapshot=serviceSnapshot,
-              document.remoteHosts != snapshot.state.configuration.machines else {return}
-        var next=snapshot.state.configuration;next.machines=document.remoteHosts
-        do {applyServiceSnapshot(try await serviceAccess.configure(next,expectedRevision:snapshot.state.configuration.revision));serviceProblem=nil}
-        catch {
+        guard usesService,!document.previewMode,!machineWriteInFlight,let serviceAccess,let snapshot=serviceSnapshot,
+              let edit=pendingMachineEdit else {return}
+        machineWriteInFlight=true
+        defer {
+            machineWriteInFlight=false
+            if pendingMachineEdit != nil {Task { [weak self] in await self?.flushMachineChanges()}}
+        }
+        var next=snapshot.state.configuration;next.machines=edit.machines
+        do {
+            let saved=try await serviceAccess.configure(next,expectedRevision:edit.baseRevision)
+            if pendingMachineEdit?.id==edit.id {pendingMachineEdit=nil}
+            else if pendingMachineEdit?.baseRevision==edit.baseRevision {pendingMachineEdit?.baseRevision=saved.state.configuration.revision}
+            applyServiceSnapshot(saved);serviceProblem=nil;serviceWarning=serviceAccess.warning
+        } catch {
+            pendingMachineEdit=nil;machineSaveTask?.cancel();machineSaveTask=nil
             if let current=try? await serviceAccess.fetch() {applyServiceSnapshot(current)} else {applyServiceSnapshot(snapshot);markServiceOffline()}
             serviceProblem=error.localizedDescription
             presentMessage?(AppMessage(title:"Machine Settings Not Saved",message:error.localizedDescription,isError:true))
@@ -136,6 +182,7 @@ extension DashboardStore {
         guard usesService,!document.previewMode,let serviceAccess,let snapshot=serviceSnapshot else {throw FleetBridgeError.unavailable}
         var next=snapshot.state.configuration;edit(&next)
         applyServiceSnapshot(try await serviceAccess.configure(next,expectedRevision:snapshot.state.configuration.revision))
+        serviceWarning=serviceAccess.warning
     }
     func performServiceAgentAction(_ action:AgentControlAction,rowID:String?=nil,widget:DashboardWidget?=nil,taskID:String?=nil,role:BackgroundTaskRole?=nil)async throws {
         guard !document.previewMode,serviceReady,serviceProblem==nil,let serviceAccess,let snapshot=serviceSnapshot else {throw FleetBridgeError.unavailable}

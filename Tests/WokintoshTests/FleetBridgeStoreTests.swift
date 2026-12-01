@@ -7,16 +7,18 @@ import FleetBridgeRuntime
     @MainActor final class Service:DashboardServiceAccess {
         var engine=AgentStateEngine()
         var unavailable=false
+        var activationConfirmed=true
+        var warning:String? {activationConfirmed ? nil : "Private publishing could not be started"}
         var fetches=0;var configurations=0
         var deferFetch=false
         var pendingFetch:CheckedContinuation<FleetBridgeSnapshot,Never>?
         var savedFetch:FleetBridgeSnapshot?
-        func connect(bootstrap:()throws->ServiceBootstrap)async throws->FleetBridgeSnapshot {
+        func connect(bootstrap:()throws->ServiceBootstrap)async throws->DashboardServiceConnection {
             if unavailable {throw FleetBridgeError.unavailable}
             if engine.state.migration==nil {
                 let value=try bootstrap();try engine.migrate(value.state,id:value.id,sourceDigest:value.sourceDigest)
             }
-            return engine.snapshot
+            return DashboardServiceConnection(snapshot:engine.snapshot,migrationConfirmed:activationConfirmed)
         }
         func fetch()async throws->FleetBridgeSnapshot {
             fetches+=1;if unavailable {throw FleetBridgeError.unavailable}
@@ -93,6 +95,40 @@ import FleetBridgeRuntime
         XCTAssertEqual(store.feeds["local"]?.snapshot?.generatedAt,observed)
         XCTAssertNotNil(store.serviceProblem)
         XCTAssertEqual(store.serviceSnapshot?.state.feeds["local"]?.snapshot?.host.id,"fixture-mac")
+    }
+    func testUnconfirmedPublishingKeepsDesktopAuthorityWithoutAcknowledgingHandoff()async throws {
+        let (store,service,directory)=try fixture();service.activationConfirmed=false
+        await store.refresh()
+        XCTAssertTrue(store.serviceReady);XCTAssertTrue(store.serviceNeedsActivation)
+        XCTAssertNotNil(store.serviceWarning)
+        let marker=directory.appendingPathComponent("fleetbridge/migration.json")
+        XCTAssertFalse(FileManager.default.fileExists(atPath:marker.path))
+        let row=try XCTUnwrap(store.serviceSnapshot?.rows(at:Date()).first)
+        try await store.performServiceAgentAction(.reviewDone,rowID:row.id)
+        XCTAssertTrue(service.engine.state.completions.pending.isEmpty)
+        service.activationConfirmed=true;await store.refresh()
+        XCTAssertFalse(store.serviceNeedsActivation);XCTAssertTrue(FileManager.default.fileExists(atPath:marker.path))
+    }
+    func testRefreshDuringDebouncePreservesPendingMachineEdit()async throws {
+        let (store,service,_)=try fixture();await store.refresh()
+        let machine=RemoteHost(name:"Pending fixture",destination:"fixture-alias")
+        store.document.remoteHosts.append(machine)
+        try service.engine.ingest(service.engine.state.feeds)
+        await store.refresh()
+        XCTAssertEqual(store.document.remoteHosts,[machine])
+        await store.flushMachineChanges()
+        XCTAssertEqual(service.engine.state.configuration.machines,[machine])
+    }
+    func testRefreshDuringPendingEditDoesNotSilentlyRebaseConfiguration()async throws {
+        let (store,service,_)=try fixture();await store.refresh()
+        let machine=RemoteHost(name:"Pending fixture",destination:"fixture-alias")
+        store.document.remoteHosts.append(machine)
+        var external=service.engine.state.configuration;external.views[0].name="Changed by another client"
+        try service.engine.updateConfiguration(external,expectedRevision:external.revision)
+        await store.refresh();await store.flushMachineChanges()
+        XCTAssertTrue(service.engine.state.configuration.machines.isEmpty)
+        XCTAssertNotNil(store.serviceProblem)
+        XCTAssertTrue(store.document.remoteHosts.isEmpty)
     }
     func testMachineEditsCommitAfterDebounce()async throws {
         let (store,service,_)=try fixture();await store.refresh()

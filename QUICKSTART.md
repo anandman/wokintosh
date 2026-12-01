@@ -4,7 +4,7 @@ Tested on the [Wokyis M5 (10Gbps) retro docking station](https://wokyis.com/prod
 
 Requires an Apple silicon Mac with macOS 14 or later. Agent machines may run macOS or Linux with Python 3.10 or later and SSH.
 
-1. Drag **Wokintosh.app** to **Applications**. Quit any older running copy, then open the installed app. Upgrading preserves your dashboard and connected machines.
+1. Drag **Wokintosh.app** to **Applications**. Quit any older running copy, then open the installed app. Upgrading preserves your dashboard and connected machines. First live startup installs the shared FleetBridge background service automatically; it keeps collecting after Wokintosh closes.
 2. Click the Mac at the top right, or press **Command-comma**, to open **Dashboard & Settings**.
 3. In **Dashboard**, add widgets, choose their **Content / Layout / Actions**, and drag their title bars or resize corners in the preview. Changes save automatically.
 4. In **Connections**, connect Apple Music and Calendar if desired. macOS asks permission only when you connect. Choose weather locations and calendars per widget in Content.
@@ -27,3 +27,5 @@ For manual agent installation, use the supplied **wokintosh-agent** and Python 3
 Restart/resume the corresponding client after installing or updating hooks and review changed Codex observers in `/hooks`. No new conversation is required. See README.md for manual installation, migration, blocked goals, troubleshooting, privacy details and all configuration options.
 
 The display app is Developer ID signed and notarized. No account or telemetry service is included. Weather requests use your chosen city; missing-cover catalog lookup sends the current title, artist and album to Apple and can be disabled in Connections. Calendar events and agent summaries remain local or travel over your SSH connection.
+
+For iPhone/iPad Agent widgets, build **Commandore Alpha** from its [separate repository](https://github.com/anandman/commandore). In Wokintosh **Settings → iPhone & iPad**, enable publishing, choose **Fleet** or another independent list, and show the pairing code. The Mac must stay awake/signed in and Tailscale connected; no dashboard Agents widget is required. Existing Commandore pairings survive migration.

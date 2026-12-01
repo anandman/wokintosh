@@ -16,7 +16,7 @@ struct PublisherSettingsView:View {
             Section("Commandore on your iPhone or iPad") {
                 if let configuration {
                     Toggle("Publish Agent lists",isOn:Binding(get:{configuration.publishing.enabled},set:{value in change{$0.publishing.enabled=value}}))
-                    Text(store.serviceProblem ?? (configuration.publishing.enabled ? "FleetBridge is publishing" : "Publishing is off")).foregroundStyle(.secondary)
+                    Text(store.serviceProblem ?? store.serviceWarning ?? (configuration.publishing.enabled ? "FleetBridge is publishing" : "Publishing is off")).foregroundStyle(.secondary)
                 } else {Text(store.serviceProblem ?? "Connecting to FleetBridge…")}
                 Text("FleetBridge keeps collecting and publishing independently of Wokintosh. Keep this Mac awake and signed in. Removing dashboard widgets does not change these lists.").font(.callout).foregroundStyle(.secondary)
                 Button("Refresh service connection") {perform {await store.refreshService()}}

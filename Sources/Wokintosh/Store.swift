@@ -22,9 +22,13 @@ enum SettingsTab: String, CaseIterable, Identifiable {
     @Published var refreshing = false
     @Published var serviceSnapshot:FleetBridgeSnapshot?
     @Published var serviceProblem:String?
+    @Published var serviceWarning:String?
     let usesService:Bool
     let serviceAccess:(any DashboardServiceAccess)?
     var serviceReady=false
+    var serviceNeedsActivation=true
+    var pendingMachineEdit:PendingMachineEdit?
+    var machineWriteInFlight=false
     var applyingServiceState=false
     var machineSaveTask:Task<Void,Never>?
     @Published var backgroundTaskRoles=BackgroundTaskRoleStore()
