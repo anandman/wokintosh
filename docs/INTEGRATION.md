@@ -6,7 +6,7 @@
 | [commandore](https://github.com/anandman/commandore) | iPhone/iPad app and WidgetKit extension, currently Alpha | Same immutable FleetBridge revision, Core product only |
 | [fleetbridge](https://github.com/anandman/fleetbridge) | Collectors, shared models, Mac transport, service/state and user installation | No client dependency |
 
-Wokintosh 2.2.2 bundles FleetBridge 0.2.1 and collector 2.1.3. The update enables an opt-in [Rex status adapter](https://github.com/anandman/fleetbridge/blob/0.2.1/docs/PROVIDERS.md#rex-osc-7501-pilot-on-linux) on Linux collector hosts. Existing collectors and Commandore clients keep using protocol 1. Each client pins its FleetBridge revision independently in its project files. The original SDK 0.1.0 tag and old repository URL still resolve.
+Wokintosh 2.2.3 bundles FleetBridge 0.2.2 and collector 2.1.4. The collector automatically discovers a running local [Rex status adapter](https://github.com/anandman/fleetbridge/blob/0.2.2/docs/PROVIDERS.md#rex-osc-7501-on-mac-and-linux) on Mac and Linux. Existing collectors and Commandore clients keep using protocol 1. Each client pins its FleetBridge revision independently in its project files. The original SDK 0.1.0 tag and old repository URL still resolve.
 
 ## Build and bundle
 

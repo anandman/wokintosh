@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.2.3 — 2026-12-01
+
+- Bundle FleetBridge 0.2.2 and collector 2.1.4. Collectors automatically discover a running local Rex on macOS and Linux. The collector diagnostic command reports which source supplied status while the dashboard and mobile feed continue to use protocol 1.
+
 ## 2.2.2 — 2026-12-01
 
 - Bundle FleetBridge 0.2.1 and collector 2.1.3 with an opt-in Rex OSC 7501 adapter for Linux. Merge verified terminal status and background work while preserving provider hooks, agent identity and existing Commandore pairing.

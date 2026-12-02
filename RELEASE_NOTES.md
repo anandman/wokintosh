@@ -1,5 +1,5 @@
-# Wokintosh 2.2.2
+# Wokintosh 2.2.3
 
-This update bundles FleetBridge 0.2.1 and collector 2.1.3. A Linux collector can opt in to reading structured Rex OSC 7501 status. FleetBridge applies it only to a verified provider session and retains provider hooks when Rex evidence is missing, ambiguous or older. Named terminal records contribute to their parent's background work, and existing Agent lists keep their helper filter.
+FleetBridge now discovers a running local Rex server on macOS and Linux. When the collector can match a pane to an exact agent session, it can use the agent's OSC 7501 status. Hooks and transcripts remain available when Rex evidence is absent, ambiguous or stale.
 
-Update the collector on the Rex host and follow the [FleetBridge provider setup](https://github.com/anandman/fleetbridge/blob/0.2.1/docs/PROVIDERS.md#rex-osc-7501-pilot-on-linux) to enable it. Other hosts continue using their existing provider signals. Current Commandore installations can keep their pairing and widgets.
+Collector 2.1.4 adds optional local provenance with `wokintosh-agent snapshot --diagnostics`, including a Rex match and the source used for the displayed status. The dashboard, mobile widgets and Commandore pairing stay compatible. See the [Rex setup and diagnostics guide](https://github.com/anandman/fleetbridge/blob/0.2.2/docs/PROVIDERS.md#rex-osc-7501-on-mac-and-linux).
