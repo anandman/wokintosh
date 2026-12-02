@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.2.4 — 2026-12-02
+
+- Bundle FleetBridge 0.3.0 for opt-in Needs You and Done notifications in Commandore. Existing pairing, selected lists, agent review state and collector 2.1.4 remain compatible.
+
 ## 2.2.3 — 2026-12-01
 
 - Bundle FleetBridge 0.2.2 and collector 2.1.4. Collectors automatically discover a running local Rex on macOS and Linux. The collector diagnostic command reports which source supplied status while the dashboard and mobile feed continue to use protocol 1.
