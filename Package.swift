@@ -5,7 +5,7 @@ let package = Package(
     products: [.executable(name: "Wokintosh", targets: ["Wokintosh"])],
     dependencies: [
         .package(url: "https://github.com/sparkle-project/Sparkle", exact: "2.10.1"),
-        .package(url: "https://github.com/anandman/fleetbridge.git", revision: "6fc57398568078156a70fe00de7d48ffbd926054")
+        .package(url: "https://github.com/anandman/fleetbridge.git", revision: "bc237393f0d6cb43e250c08f39abe4b5386893d4")
     ],
     targets: [
         .executableTarget(name: "Wokintosh", dependencies: [

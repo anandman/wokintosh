@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.2.5 — 2026-12-02
+
+- Bundle FleetBridge 0.3.1. Commandore can show an encrypted agent name and short verified status in a notification preview.
+
 ## 2.2.4 — 2026-12-02
 
 - Bundle FleetBridge 0.3.0 for opt-in Needs You and Done notifications in Commandore. Existing pairing, selected lists, agent review state and collector 2.1.4 remain compatible.

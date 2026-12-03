@@ -6,7 +6,7 @@
 | [commandore](https://github.com/anandman/commandore) | iPhone/iPad app and WidgetKit extension, currently Alpha | Same immutable FleetBridge revision, Core product only |
 | [fleetbridge](https://github.com/anandman/fleetbridge) | Collectors, shared models, Mac transport, service/state and user installation | No client dependency |
 
-Wokintosh 2.2.4 bundles FleetBridge 0.3.0 and collector 2.1.4. FleetBridge can send optional Needs You and Done alerts to a [push-enabled Commandore build](https://github.com/anandman/commandore/blob/main/docs/INSTALL.md). The collector automatically discovers a running local [Rex status adapter](https://github.com/anandman/fleetbridge/blob/0.2.2/docs/PROVIDERS.md#rex-osc-7501-on-mac-and-linux) on Mac and Linux. Existing collectors and Commandore clients keep using protocol 1. Each client pins its FleetBridge revision independently in its project files. The original SDK 0.1.0 tag and old repository URL still resolve.
+Wokintosh 2.2.5 bundles FleetBridge 0.3.1 and collector 2.1.4. FleetBridge can send optional Needs You and Done alerts with encrypted previews to a [push-enabled Commandore build](https://github.com/anandman/commandore/blob/main/docs/INSTALL.md). The collector automatically discovers a running local [Rex status adapter](https://github.com/anandman/fleetbridge/blob/0.2.2/docs/PROVIDERS.md#rex-osc-7501-on-mac-and-linux) on Mac and Linux. Existing collectors and Commandore clients keep using protocol 1. Each client pins its FleetBridge revision independently in its project files. The original SDK 0.1.0 tag and old repository URL still resolve.
 
 ## Build and bundle
 
