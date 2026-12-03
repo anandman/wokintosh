@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.2.6 — 2026-12-03
+
+- Prefer Rex for verified live agent panes on this Mac, with provider-app fallback.
+- Bundle FleetBridge 0.3.2 and collector 2.1.5. Encrypted alerts can open the agent in Commandore. A late Rex Working event from a turn that Claude just completed no longer masks Monitoring.
+
 ## 2.2.5 — 2026-12-02
 
 - Bundle FleetBridge 0.3.1. Commandore can show an encrypted agent name and short verified status in a notification preview.
