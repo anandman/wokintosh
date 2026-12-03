@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.2.7 — 2026-12-03
+
+- Bundle FleetBridge 0.3.3 and collector 2.1.6. Recover oversized cached goal records and keep background task inventories out of newly saved records so cleared goals stop appearing as Blocked.
+
 ## 2.2.6 — 2026-12-03
 
 - Prefer Rex for verified live agent panes on this Mac, with provider-app fallback.
