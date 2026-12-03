@@ -201,6 +201,47 @@ enum SettingsTab: String, CaseIterable, Identifiable {
         guard !document.previewMode else {return}
         testWidgetAction(id,provider:provider,session:session)
     }
+    func activateAgentWidget(_ id: UUID, row: SessionRow) {
+        guard !document.previewMode, !actionInFlight.contains(id) else { return }
+        guard document.widgets.first(where: { $0.id == id })?.action.kind == .openAgentApp,
+              UserDefaults.standard.bool(forKey: RexAgentLauncher.preferenceKey), row.connected,
+              !row.session.isHelper, row.session.parentId == nil,
+              ["claude", "codex", "antigravity"].contains(row.session.provider),
+              UUID(uuidString: row.session.id) != nil else {
+            activateWidget(id, provider: row.session.provider, session: row.session)
+            return
+        }
+
+        let inventory = serviceSnapshot?.state.feeds ?? feeds
+        let sources = inventory.filter { $0.value.connected && $0.value.snapshot?.host.id == row.hostID }
+        guard sources.count == 1, let source = sources.first?.key else {
+            activateWidget(id, provider: row.session.provider, session: row.session)
+            return
+        }
+        let hosts = serviceSnapshot?.state.configuration.machines ?? document.remoteHosts
+        let host = hosts.first { $0.enabled && $0.id.uuidString == source }
+        let lookup = ["rex-target", "--provider", row.session.provider, "--session-id", row.session.id]
+
+        actionInFlight.insert(id)
+        Task { [weak self] in
+            guard let self else { return }
+            var opened = false
+            if source == "local", let python = await localPython.path(), let collectorURL {
+                opened = await RexAgentLauncher.open(collector: python, arguments: [collectorURL.path] + lookup, destination: nil)
+            } else if let host, RemoteCommand.isValidDestination(host.destination),
+                      RemoteCommand.isValidCollectorPath(host.collectorPath) {
+                let path = host.collectorPath.hasPrefix("~/")
+                    ? #""$HOME"/"# + RemoteCommand.shellQuote(String(host.collectorPath.dropFirst(2)))
+                    : RemoteCommand.shellQuote(host.collectorPath)
+                let command = ([path] + lookup.map(RemoteCommand.shellQuote)).joined(separator: " ")
+                opened = await RexAgentLauncher.open(collector: "/usr/bin/ssh",
+                                                     arguments: RemoteCommand.sshArguments(destination: host.destination, command: command),
+                                                     destination: host.destination)
+            }
+            actionInFlight.remove(id)
+            if !opened { activateWidget(id, provider: row.session.provider, session: row.session) }
+        }
+    }
     /// Also used by the explicit Test action button in the widget inspector.
     func testWidgetAction(_ id:UUID,provider:String?=nil,session:AgentSession?=nil) {
         guard let widget=document.widgets.first(where:{$0.id==id}),!actionInFlight.contains(id) else {return}

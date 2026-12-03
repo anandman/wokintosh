@@ -30,6 +30,8 @@ struct SettingsView: View {
 
 private struct DisplaySettingsView: View {
     @ObservedObject var store: DashboardStore
+    @AppStorage(RexAgentLauncher.preferenceKey) private var preferRex = false
+    @AppStorage(RexAgentLauncher.clientLabelKey) private var rexClientLabel = ""
 
     var body: some View {
         Form {
@@ -50,6 +52,17 @@ private struct DisplaySettingsView: View {
                     .accessibilityIdentifier("showDockIcon")
                 Text("Open Dashboard & Settings from the Mac icon at the right of the dashboard menu bar, or press Command-comma while Wokintosh is active.")
                     .font(.caption).foregroundStyle(.secondary)
+            }
+            Section("Agent launch") {
+                Picker("Open agent sessions on this Mac in", selection: $preferRex) {
+                    Text("Provider app").tag(false)
+                    Text("Rex when available").tag(true)
+                }
+                if preferRex {
+                    TextField("Rex client label", text: $rexClientLabel, prompt: Text(Host.current().localizedName ?? "This Mac"))
+                    Text("Applies to Agents widgets set to Open Agent App. Rex must be connected to the session’s host with Remote Control enabled. If the pane is unavailable, Wokintosh uses the provider app.")
+                        .font(.caption).foregroundStyle(.secondary)
+                }
             }
             Section("Presentation") {
                 Picker("Display", selection: Binding<UInt32>(

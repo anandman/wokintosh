@@ -71,11 +71,11 @@ struct AgentWidget: View {
     @ViewBuilder func agentRow(_ row:SessionRow,wide:Bool,narrow:Bool,t:Double)->some View {
         HStack(spacing:wide ? 10 : 8) {
             if narrow {
-                WidgetActionArea(store:store,widget:widget,enabled:actionsEnabled,provider:row.session.provider,session:row.session,accessibilityName:"Open app for \(row.session.title)") {
+                WidgetActionArea(store:store,widget:widget,enabled:actionsEnabled,agentRow:row,accessibilityName:"Open app for \(row.session.title)") {
                     ProviderMark(provider:row.session.provider).frame(width:28*t,height:28*t)
                 }
                 VStack(alignment:.leading,spacing:1) {
-                    WidgetActionArea(store:store,widget:widget,enabled:actionsEnabled,provider:row.session.provider,session:row.session) {
+                    WidgetActionArea(store:store,widget:widget,enabled:actionsEnabled,agentRow:row) {
                         Text(shortTitle(row.session.title)).font(retroFont(25*t)).lineLimit(1).accessibilityLabel(row.session.title).frame(maxWidth:.infinity,alignment:.leading)
                     }
                     HStack(spacing:6) {
@@ -84,7 +84,7 @@ struct AgentWidget: View {
                     }
                 }.frame(maxWidth:.infinity,alignment:.leading)
             } else {
-                WidgetActionArea(store:store,widget:widget,enabled:actionsEnabled,provider:row.session.provider,session:row.session) {
+                WidgetActionArea(store:store,widget:widget,enabled:actionsEnabled,agentRow:row) {
                     HStack(spacing:wide ? 10 : 8) {
                     ProviderMark(provider:row.session.provider).frame(width:28*t,height:28*t)
                             .accessibilityLabel(row.session.providerTitle)
@@ -110,7 +110,7 @@ struct AgentWidget: View {
             Button("Background Tasks…") {backgroundSelection=row}.disabled(store.document.previewMode)
             Divider()
             if widget.action.kind != .none {
-                Button("Open Configured Action") {if actionsEnabled {store.activateWidget(widget.id,provider:row.session.provider,session:row.session)}}
+                Button("Open Configured Action") {if actionsEnabled {store.activateAgentWidget(widget.id,row:row)}}
                     .disabled(!actionsEnabled || store.document.previewMode)
                 Divider()
             }
