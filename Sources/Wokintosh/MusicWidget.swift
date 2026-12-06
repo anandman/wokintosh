@@ -77,14 +77,12 @@ struct MusicWidget: View {
                     let local=store.isLocalNativeSource(widget)
                     Button(local ? "Source Settings…" : "Manage Machines…") {store.openSettings(local ? .connections : .machines)}.buttonStyle(.bordered)
                 }
-                else if size.height/t>110 && !store.native.musicEnabled {Button("Source settings…") {store.openSettings(.connections)}.buttonStyle(.bordered)}
             }.padding(12).frame(maxWidth:.infinity,maxHeight:.infinity,alignment:.leading)
         }
     }
     @ViewBuilder private func artwork(preview:Bool,info:NowPlayingInfo)->some View {
         if preview, let file=Bundle.module.url(forResource:"preview-artwork",withExtension:"png"),let image=NSImage(contentsOf:file) { Image(nsImage:image).resizable().scaledToFill().clipped() }
         else if let image=SharedSourceArtwork.image(from:info.artworkData) { Image(nsImage:image).resizable().scaledToFill().clipped() }
-        else if let url=info.artworkURL,let image=NSImage(contentsOf:url) { Image(nsImage:image).resizable().scaledToFill().clipped() }
         else { Rectangle().fill(Color.retroPurple.opacity(0.22)).overlay(Image(systemName:"music.note").font(.system(size:48)).foregroundStyle(Color.retroPurple)).help(info.artworkStatus.isEmpty ? "No artwork provided by the source" : info.artworkStatus) }
     }
     private func details(preview:Bool,presentation:MusicSourcePresentation,compact:Bool,t:Double,showArtist:Bool,inlineControls:Bool,separateControls:Bool,showProgress:Bool)->some View {

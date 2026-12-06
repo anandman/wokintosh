@@ -44,7 +44,7 @@ struct WeatherWidget:View {
     var actionsEnabled=true
     var body:some View {
         GeometryReader { g in
-            let info=store.native.weather(for:widget)
+            let info=store.weather(for:widget)
             let preview=store.document.previewMode
             let temp=preview ? 18.0 : info.temperature
             let t=store.document.textScale

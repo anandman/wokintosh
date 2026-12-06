@@ -13,7 +13,14 @@ enum SettingsTab: String, CaseIterable, Identifiable {
 }
 
 @MainActor final class DashboardStore: ObservableObject {
-    @Published var document: DashboardDocument { didSet { native.updateWidgets(document.widgets);scheduleSave();scheduleSourcePublication();scheduleWidgetPublication();machinesDidChange(from:oldValue.remoteHosts) } }
+    @Published var document: DashboardDocument {
+        didSet {
+            scheduleSave()
+            scheduleWidgetPublication()
+            machinesDidChange(from:oldValue.remoteHosts)
+            weatherLayoutDidChange(from:oldValue)
+        }
+    }
     @Published var settingsTab=SettingsTab.widgets
     @Published private var reviewedPreviewIDs=Set<String>()
     @Published private var blockedPreviewIDs=Set<String>()
@@ -37,8 +44,11 @@ enum SettingsTab: String, CaseIterable, Identifiable {
     var collectorNotificationReceipts:[String]?
     var queuedCollectorNotifications=Set<String>()
     private var lastSaveError: String?
-    let native:NativeSources
-    let sharing:SourceSharing
+    @Published private var weatherReadings:[UUID:FleetWeatherReading]=[:]
+    @Published private var weatherProblem:String?
+    private var submittedWeatherLocations:[FleetWeatherLocation]?
+    private var weatherConfigurationTask:Task<Void,Never>?
+    private var refreshingWeather=false
     let publisher:WidgetPublisher
     let updates = UpdateController()
     let collectorInstallation = CollectorInstallationController()
@@ -46,8 +56,6 @@ enum SettingsTab: String, CaseIterable, Identifiable {
     private var layoutNeedsBackup=false
     private var saveTask: Task<Void, Never>?
     private var pollTask: Task<Void, Never>?
-    private var nativeSubscription: AnyCancellable?
-    private var sourcePublishTask:Task<Void,Never>?
     private var widgetPublishTask:Task<Void,Never>?
     private let localPython = LocalPythonDiscovery()
     private let actionExecutor:WidgetActionExecutor
@@ -57,8 +65,7 @@ enum SettingsTab: String, CaseIterable, Identifiable {
     var showSettings: (() -> Void)?
     var presentDashboard: ((UInt32?) -> Void)?
 
-    init(actionExecutor:WidgetActionExecutor?=nil,dataDirectory injectedDirectory:URL?=nil,nativeSources:NativeSources?=nil,publisher injectedPublisher:WidgetPublisher?=nil,service injectedService:(any DashboardServiceAccess)?=nil) {
-        native=nativeSources ?? NativeSources()
+    init(actionExecutor:WidgetActionExecutor?=nil,dataDirectory injectedDirectory:URL?=nil,publisher injectedPublisher:WidgetPublisher?=nil,service injectedService:(any DashboardServiceAccess)?=nil) {
         self.actionExecutor=actionExecutor ?? WidgetActionExecutor()
         let arguments = ProcessInfo.processInfo.arguments
         if let injectedDirectory {
@@ -70,7 +77,6 @@ enum SettingsTab: String, CaseIterable, Identifiable {
         }
         usesService=injectedService != nil || injectedDirectory==nil
         serviceAccess=injectedService ?? (usesService ? LiveDashboardService() : nil)
-        sharing=SourceSharing(directory:dataDirectory)
         publisher=injectedPublisher ?? WidgetPublisher(directory:dataDirectory,servesNetwork:!usesService)
         let file = dataDirectory.appendingPathComponent("layout.json")
         var loaded=DashboardDocument.defaultLayout
@@ -92,14 +98,9 @@ enum SettingsTab: String, CaseIterable, Identifiable {
         }
         startupMessage=loadNotice.map { AppMessage(title:"Saved Layout Could Not Be Read",message:$0,isError:true) }
         selectedID = loaded.widgets.first?.id
-        native.updateWidgets(loaded.widgets)
-        nativeSubscription = native.objectWillChange.sink { [weak self] _ in
-            self?.objectWillChange.send();self?.scheduleSourcePublication()
-        }
         publisher.onAgentControl={ [weak self] command in
             guard let self else {throw AgentControlError.disabled};return try self.applyAgentControl(command)
         }
-        if loaded.previewMode {publishSharedSources()}
     }
 
     func start() {
@@ -188,15 +189,7 @@ enum SettingsTab: String, CaseIterable, Identifiable {
         selectedID = widget.id
     }
     func configure(_ id:UUID) { selectedID=id;openSettings(.widgets) }
-    func openSettings(_ tab:SettingsTab) { settingsTab=tab;native.refreshCalendarAuthorization();showSettings?() }
-    @discardableResult func refreshSourceConnections(includeCalendarInventory:Bool=false)->Task<Void,Never> {
-        native.refreshCalendarAuthorization()
-        return Task { [weak self] in
-            guard let self else {return}
-            let localCalendar=self.document.widgets.contains{$0.kind == .calendar && self.isLocalNativeSource($0)}
-            await self.native.refreshConnectionStatus(readCalendarData:!self.document.previewMode && (includeCalendarInventory || localCalendar || self.sharing.options.shareCalendar))
-        }
-    }
+    func openSettings(_ tab:SettingsTab) { settingsTab=tab;showSettings?() }
     func activateWidget(_ id:UUID,provider:String?=nil,session:AgentSession?=nil) {
         guard !document.previewMode else {return}
         testWidgetAction(id,provider:provider,session:session)
@@ -366,74 +359,177 @@ enum SettingsTab: String, CaseIterable, Identifiable {
         }
     }
     func musicSource(for widget:Widget,at now:Date=Date())->MusicSourcePresentation {
+        musicSource(hostID:widget.hostID,at:now)
+    }
+    func musicSource(hostID:String?,at now:Date=Date())->MusicSourcePresentation {
         if document.previewMode {return MusicSourcePresentation(info:NowPlayingInfo(title:"Blue Hour",artist:"Paper Satellites",isPlaying:true,position:137,duration:253,updatedAt:now))}
-        let local=isLocalNativeSource(widget)
-        var presentation:MusicSourcePresentation
-        if local {
-            guard let feed=feeds["local"],let snapshot=feed.snapshot,snapshot.sharedSources?.musicStartup != nil else {
-                return MusicSourcePresentation(info:native.music)
-            }
-            presentation=NativeSourcePresentation.music(hostID:snapshot.host.id,feeds:["local":feed],at:now)
+        let source=nativeSource(hostID:hostID)
+        var presentation=NativeSourcePresentation.music(hostID:source.id,feeds:source.feeds,at:now)
+        if source.local {
             presentation.source?.name="This Mac"
-        } else if let hostID=widget.hostID {
-            presentation=NativeSourcePresentation.music(hostID:hostID,feeds:feeds,at:now)
-        } else {
-            return MusicSourcePresentation(info:native.music)
+            if source.feeds["local"]?.snapshot?.sharedSources?.music == nil {
+                presentation.info.status="Connect Apple Music in FleetBridge Sources."
+                if presentation.source?.state == .notShared {presentation.source?.state = .unavailable}
+            }
         }
         if !serviceReady || serviceProblem != nil {presentation.controlID=nil}
-        if local && !presentation.allowsPlayback && native.musicConnectionKnown && native.musicConnected {
-            return MusicSourcePresentation(info:presentation.source?.state == .ready ? presentation.info : native.music)
-        }
         return presentation
     }
     func calendarSource(for widget:Widget,at now:Date=Date())->CalendarSourcePresentation {
+        calendarSource(hostID:widget.hostID,at:now)
+    }
+    func calendarSource(hostID:String?,at now:Date=Date())->CalendarSourcePresentation {
         if document.previewMode {
             let start=Calendar.current.date(byAdding:.day,value:1,to:Calendar.current.startOfDay(for:now))!.addingTimeInterval(9.5*3600)
             return CalendarSourcePresentation(info:CalendarInfo(events:[CalendarEntry(id:"preview",title:"Planning",startDate:start,endDate:start.addingTimeInterval(3600),isAllDay:false,calendarID:"personal",calendarTitle:"Personal")],authorized:true))
         }
-        if let hostID=widget.hostID,!isLocalNativeSource(widget) {return NativeSourcePresentation.calendar(hostID:hostID,feeds:feeds,at:now)}
-        return CalendarSourcePresentation(info:native.calendar,loading:native.calendarLoading)
+        let source=nativeSource(hostID:hostID)
+        var presentation=NativeSourcePresentation.calendar(hostID:source.id,feeds:source.feeds,at:now)
+        if !source.local {
+            if presentation.source?.state == .notShared {
+                presentation.info.status="Share selected calendars in FleetBridge Sources on \(presentation.source?.name ?? "the selected Mac")."
+            }
+            return presentation
+        }
+        presentation.source?.name="This Mac"
+        if source.feeds["local"]?.snapshot?.sharedSources?.calendar == nil {
+            presentation.info.status="Connect Calendar in FleetBridge Sources."
+            if presentation.source?.state == .notShared {presentation.source?.state = .unavailable}
+        }
+        if presentation.source?.state == .stale || presentation.source?.state == .offline {
+            presentation.info=CalendarInfo(status:presentation.info.status)
+        }
+        return presentation
+    }
+    private func nativeSource(hostID:String?) -> (local:Bool,id:String,feeds:[String:FeedStatus]) {
+        let localFeed=feeds["local"]
+        let localID=localFeed?.snapshot?.host.id
+        if hostID == nil || hostID == localID {
+            return (true,localID ?? "",localFeed.map {["local":$0]} ?? [:])
+        }
+        return (false,hostID ?? "",feeds)
     }
     func calendarEvents(for widget:Widget) -> [CalendarEntry] {calendarSource(for:widget).info.events(for:widget.calendarOptions)}
 
     func performPlayback(_ action:NowPlayingAction,for selection:Widget,presented:MusicSourcePresentation) async throws {
         guard !document.previewMode,let widget=document.widgets.first(where:{$0.id == selection.id}),
               widget.kind == .music,widget.hostID == selection.hostID else {throw FleetMusicError.changed}
-        let current=musicSource(for:widget)
-        guard (current.source == nil) == (presented.source == nil) else {throw FleetMusicError.changed}
-        if presented.source == nil {
-            let nativeAction=(action == .play || action == .pause) ? "playpause" : action.rawValue
-            await native.performPlayback(nativeAction)
-            return
-        }
         guard let controlID=presented.controlID,presented.allowsPlayback else {throw FleetMusicError.disabled}
         guard serviceReady,serviceProblem==nil,let serviceAccess else {throw FleetBridgeError.unavailable}
         let hostID=isLocalNativeSource(widget) ? feeds["local"]?.snapshot?.host.id : widget.hostID
-        guard let hostID,current.controlID == controlID else {throw FleetMusicError.changed}
+        guard let hostID,musicSource(for:widget).controlID == controlID else {throw FleetMusicError.changed}
         try await serviceAccess.controlNowPlaying(FleetMusicCommand(hostID:hostID,controlID:controlID,action:action))
     }
-    func setSharingOptions(_ options:SourceSharingOptions) {
-        do {try sharing.setOptions(options);publishSharedSources()}
-        catch {presentMessage?(AppMessage(title:"Could Not Change Sharing",message:error.localizedDescription,isError:true));return}
-        Task { [weak self] in
-            guard let self,!self.document.previewMode else {return}
-            await self.native.refresh(document:self.document,sharing:self.sharing.options,localHostID:self.feeds["local"]?.snapshot?.host.id)
-            self.publishSharedSources()
+    func weather(for widget:Widget)->WeatherInfo {
+        let options=widget.weatherOptions
+        var place=options.place.trimmingCharacters(in:.whitespacesAndNewlines)
+        guard let latitude=options.latitude,let longitude=options.longitude else {return WeatherInfo(place:place)}
+        if place.isEmpty {place=String(format:"%.2f, %.2f",latitude,longitude)}
+        guard FleetWeatherLocation(id:widget.id,options:options).isValid else {
+            return WeatherInfo(status:"Invalid weather location",place:place)
+        }
+        if let reading=weatherReadings[widget.id],reading.options == options {
+            var info=reading.info
+            if let weatherProblem {info.status=weatherProblem}
+            else if !serviceReady {info.status="FleetBridge unavailable"}
+            return info
+        }
+        if let submittedWeatherLocations,submittedWeatherLocations.count == FleetWeatherLocation.maximumCount,
+           !submittedWeatherLocations.contains(where:{$0.id == widget.id}) {
+            return WeatherInfo(status:"FleetBridge supports up to \(FleetWeatherLocation.maximumCount) weather locations.",place:place)
+        }
+        return WeatherInfo(status:weatherProblem ?? (serviceProblem == nil ? "Waiting for weather" : "FleetBridge unavailable"),place:place)
+    }
+
+    func searchWeatherPlaces(_ query:String) async throws -> [PlaceResult] {
+        guard !document.previewMode,serviceReady,let serviceAccess else {throw FleetBridgeError.unavailable}
+        return try await serviceAccess.searchWeatherPlaces(query)
+    }
+
+    private func weatherLocations(in document:DashboardDocument)->[FleetWeatherLocation] {
+        var locations:[FleetWeatherLocation]=[]
+        var included=Set<UUID>()
+        for widget in document.widgets where widget.kind == .weather {
+            let options=widget.weatherOptions
+            let location=FleetWeatherLocation(id:widget.id,options:options)
+            guard options.latitude != nil,options.longitude != nil,location.isValid,
+                  included.insert(widget.id).inserted else {continue}
+            locations.append(location)
+            if locations.count == FleetWeatherLocation.maximumCount {break}
+        }
+        return locations.sorted {$0.id.uuidString<$1.id.uuidString}
+    }
+
+    private func weatherLayoutDidChange(from previous:DashboardDocument) {
+        guard serviceReady,!document.previewMode,
+              previous.previewMode || weatherLocations(in:previous) != weatherLocations(in:document) else {return}
+        Task { [weak self] in await self?.refreshWeather() }
+    }
+
+    func forgetWeatherConfiguration() {
+        submittedWeatherLocations=nil
+    }
+
+    var weatherConfigurationPending:Bool {
+        !document.previewMode && (weatherConfigurationTask != nil ||
+            (serviceReady && submittedWeatherLocations != weatherLocations(in:document)))
+    }
+
+    func flushWeatherConfigurationBeforeQuit() async {
+        await submitWeatherConfiguration()
+        if weatherConfigurationPending {await submitWeatherConfiguration()}
+    }
+
+    private func submitWeatherConfiguration() async {
+        if let task=weatherConfigurationTask {
+            await task.value
+            return
+        }
+        guard weatherConfigurationPending,let serviceAccess else {return}
+        let task=Task {
+            defer {weatherConfigurationTask=nil}
+            while !document.previewMode && serviceReady {
+                let locations=weatherLocations(in:document)
+                guard locations != submittedWeatherLocations else {return}
+                do {
+                    try await serviceAccess.configureWeather(locations)
+                    submittedWeatherLocations=locations
+                } catch {
+                    if locations != weatherLocations(in:document) {continue}
+                    weatherProblem=error.localizedDescription
+                    return
+                }
+            }
+        }
+        weatherConfigurationTask=task
+        await task.value
+    }
+
+    private func refreshWeather() async {
+        guard !refreshingWeather,let serviceAccess else {return}
+        refreshingWeather=true
+        defer {refreshingWeather=false}
+        while !document.previewMode && serviceReady {
+            await submitWeatherConfiguration()
+            let locations=weatherLocations(in:document)
+            guard !document.previewMode,serviceReady,submittedWeatherLocations == locations else {return}
+            do {
+                let readings=locations.isEmpty ? [] : try await serviceAccess.weather()
+                guard !document.previewMode,serviceReady else {return}
+                if locations != weatherLocations(in:document) {continue}
+                let active=Dictionary(uniqueKeysWithValues:locations.map {($0.id,$0.options)})
+                weatherReadings=Dictionary(readings.filter {
+                    active[$0.id] == $0.options
+                }.map {($0.id,$0)},uniquingKeysWith:{first,_ in first})
+                weatherProblem=nil
+            } catch {
+                if locations != weatherLocations(in:document) {continue}
+                weatherProblem=error.localizedDescription
+            }
+            return
         }
     }
-    private func scheduleSourcePublication() {
-        sourcePublishTask?.cancel()
-        sourcePublishTask=Task { [weak self] in
-            try? await Task.sleep(for:.milliseconds(25))
-            guard !Task.isCancelled else {return}
-            self?.publishSharedSources()
-        }
-    }
-    private func publishSharedSources() {
-        let calendarGranted=native.refreshCalendarAuthorization()
-        try? sharing.publish(music:native.music,musicAvailable:native.musicEnabled && native.musicConnected && native.musicConnectionKnown,
-                             calendar:native.calendar,calendarReady:calendarGranted && native.calendarDataState == .ready,preview:document.previewMode)
-    }
+
     private func scheduleWidgetPublication() {
         widgetPublishTask?.cancel()
         widgetPublishTask=Task { [weak self] in
@@ -482,15 +578,14 @@ enum SettingsTab: String, CaseIterable, Identifiable {
     }()
 
     func refresh() async {
-        native.refreshCalendarAuthorization()
         guard !refreshing else { return }
         refreshing=true
         defer { refreshing=false }
         if !document.previewMode,usesService {
             await refreshService()
             notifyCollectorUpdates()
-            await native.refresh(document:document,sharing:sharing.options,localHostID:feeds["local"]?.snapshot?.host.id)
-            publishSharedSources();return
+            await refreshWeather()
+            return
         }
         if !document.previewMode {
             await refreshFeeds()
@@ -504,8 +599,6 @@ enum SettingsTab: String, CaseIterable, Identifiable {
             let completionRows=document.blockedSessions.applying(to:reportedRows,connectedHostIDs:connectedHosts)
             var completions=document.completions;completions.ingest(completionRows,connectedHostIDs:Array(connectedHosts))
             if completions != document.completions { document.completions=completions }
-            await native.refresh(document:document,sharing:sharing.options,localHostID:feeds["local"]?.snapshot?.host.id)
-            publishSharedSources()
         }
         publishWidgets()
     }

@@ -21,6 +21,9 @@ struct PendingMachineEdit {
     func configure(_ next:FleetBridgeConfiguration,expectedRevision:UUID)async throws->FleetBridgeSnapshot
     func perform(_ command:AgentControlCommand,view:AgentView)async throws->FleetBridgeSnapshot
     func controlNowPlaying(_ command:FleetMusicCommand)async throws
+    func configureWeather(_ locations:[FleetWeatherLocation])async throws
+    func weather()async throws->[FleetWeatherReading]
+    func searchWeatherPlaces(_ query:String)async throws->[PlaceResult]
     func pairing()async throws->PhonePairing?
     func rotateKey()async throws
 }
@@ -61,6 +64,9 @@ extension DashboardServiceAccess {var warning:String? {nil}}
     }
     func perform(_ command:AgentControlCommand,view:AgentView)async throws->FleetBridgeSnapshot {try await current().perform(command,view:view)}
     func controlNowPlaying(_ command:FleetMusicCommand)async throws {try await current().controlNowPlaying(command)}
+    func configureWeather(_ locations:[FleetWeatherLocation])async throws {try await current().configureWeather(locations)}
+    func weather()async throws->[FleetWeatherReading] {try await current().weather()}
+    func searchWeatherPlaces(_ query:String)async throws->[PlaceResult] {try await current().searchWeatherPlaces(query)}
     func pairing()async throws->PhonePairing? {try await current().pairing()}
     func rotateKey()async throws {try await current().rotateKey()}
 }
@@ -123,6 +129,7 @@ extension DashboardStore {
                 if connection.migrationConfirmed,let receipt=snapshot.state.migration {
                     try ServicePrivateFiles.write(JSONEncoder().encode(receipt),to:localServiceDirectory.appendingPathComponent("migration.json"),maximumBytes:16384)
                 }
+                forgetWeatherConfiguration()
                 serviceReady=true
             } else {snapshot=try await serviceAccess.fetch()}
             applyServiceSnapshot(snapshot);serviceProblem=nil;serviceWarning=serviceAccess.warning
