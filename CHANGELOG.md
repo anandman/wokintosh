@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.3.0 — 2026-12-06
+
+- Share Now Playing from Apple Music or a Linux MPRIS player and enable playback control independently on each source. The source runs at login with FleetBridge Sources on macOS or the Linux user service.
+- See collector startup, last contact, and source health in Machines. This build bundles FleetBridge 0.3.5 and collector 2.1.8.
+
 ## 2.2.8 — 2026-12-03
 
 - Bundle FleetBridge 0.3.4 and collector 2.1.7. Show one active row for a Claude Code session after a background handoff and clear mirrored Done notices from its old terminal.

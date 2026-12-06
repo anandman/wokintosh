@@ -1,5 +1,5 @@
-# Wokintosh 2.2.8
+# Wokintosh 2.3.0
 
-Claude Code sessions moved from a terminal into a background worker now appear once. FleetBridge recognizes Claude’s explicit handoff and clears mirrored Done notices from the previous terminal.
+Now Playing can use Apple Music on a Mac or an MPRIS player on Linux. On a Mac that shares playback, choose **Settings → Connections → Set Up FleetBridge Sources**. The helper starts at login and can share while Wokintosh is closed. Enable remote playback on each source where you want to use play, pause, or skip.
 
-This release bundles FleetBridge 0.3.4 and collector 2.1.7. Update remote collectors from Settings → Machines.
+Machines shows how each collector starts, when it last checked in, and whether Now Playing and Calendar are available. Update remote collectors from **Settings → Machines**. This build bundles FleetBridge 0.3.5 and collector 2.1.8.

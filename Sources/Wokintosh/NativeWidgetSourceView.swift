@@ -7,6 +7,7 @@ import FleetBridgeCore
 struct NativeWidgetSourceFrame<Content:View>:View {
     let source:RemoteSourceStatus?
     let textScale:Double
+    var sourceAccess="Read-only"
     @ViewBuilder var content:(CGSize)->Content
     var body:some View {
         GeometryReader { geometry in
@@ -23,7 +24,7 @@ struct NativeWidgetSourceFrame<Content:View>:View {
                         .padding(.horizontal,5).frame(maxWidth:.infinity,alignment:.trailing).frame(height:layout.statusHeight)
                 }
             }
-        }.help(source.map{"Read-only from \($0.name). "+($0.updatedAt.map{"Updated \($0.formatted(date:.abbreviated,time:.standard))"} ?? "Enable sharing on the source Mac.")} ?? "")
+        }.help(source.map{"\($0.name) · \(sourceAccess). "+($0.updatedAt.map{"Updated \($0.formatted(date:.abbreviated,time:.standard))"} ?? "Enable sharing on the source machine.")} ?? "")
     }
 }
 

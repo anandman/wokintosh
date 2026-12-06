@@ -20,6 +20,7 @@ struct PendingMachineEdit {
     func fetch()async throws->FleetBridgeSnapshot
     func configure(_ next:FleetBridgeConfiguration,expectedRevision:UUID)async throws->FleetBridgeSnapshot
     func perform(_ command:AgentControlCommand,view:AgentView)async throws->FleetBridgeSnapshot
+    func controlNowPlaying(_ command:FleetMusicCommand)async throws
     func pairing()async throws->PhonePairing?
     func rotateKey()async throws
 }
@@ -59,6 +60,7 @@ extension DashboardServiceAccess {var warning:String? {nil}}
         warning=(try? await client.status())?.problem;return snapshot
     }
     func perform(_ command:AgentControlCommand,view:AgentView)async throws->FleetBridgeSnapshot {try await current().perform(command,view:view)}
+    func controlNowPlaying(_ command:FleetMusicCommand)async throws {try await current().controlNowPlaying(command)}
     func pairing()async throws->PhonePairing? {try await current().pairing()}
     func rotateKey()async throws {try await current().rotateKey()}
 }

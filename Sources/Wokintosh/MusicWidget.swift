@@ -5,11 +5,27 @@ struct MusicWidget: View {
     @ObservedObject var store:DashboardStore
     let widget:DashboardWidget
     var actionsEnabled=true
+    @State private var sendingPlayback=false
+    @State private var playbackFailure:(hostID:String?,message:String)?
+
     var body:some View {
         let presentation=store.musicSource(for:widget)
-        NativeWidgetSourceFrame(source:presentation.source,textScale:store.document.textScale) { size in
-            musicContent(size:size,presentation:presentation)
+        VStack(spacing:0) {
+            NativeWidgetSourceFrame(source:presentation.source,textScale:store.document.textScale,
+                                    sourceAccess:presentation.allowsPlayback ? "Playback controls available" : "Read-only") { size in
+                musicContent(size:size,presentation:presentation)
+            }
+            if let failure=playbackFailure,failure.hostID == widget.hostID {
+                HStack(spacing:4) {
+                    Label(failure.message,systemImage:"exclamationmark.circle").lineLimit(1).help(failure.message)
+                    Spacer(minLength:0)
+                    Button {playbackFailure=nil} label: {Image(systemName:"xmark.circle")}
+                        .buttonStyle(.plain).accessibilityLabel("Dismiss playback message")
+                }.font(retroFont(17*store.document.textScale,bold:false)).foregroundStyle(.orange)
+                    .padding(.horizontal,6).padding(.bottom,3)
+            }
         }
+        .onChange(of:widget.hostID) {_,_ in playbackFailure=nil}
     }
     @ViewBuilder private func musicContent(size:CGSize,presentation:MusicSourcePresentation)->some View {
         let music=presentation.info
@@ -55,7 +71,12 @@ struct MusicWidget: View {
                         Text(music.status).font(retroFont(20*t,bold:false)).lineLimit(size.height/t>100 ? 2 : 1)
                     }.frame(maxWidth:.infinity,alignment:.leading)
                 }
-                if size.height/t>110 && presentation.source != nil {Button("Manage Machines…") {store.openSettings(.machines)}.buttonStyle(.bordered)}
+                if size.height/t>90 && presentation.source != nil && presentation.allowsPlayback {
+                    playbackControls(preview:preview,presentation:presentation,t:t,compact:true)
+                } else if size.height/t>110 && presentation.source != nil {
+                    let local=store.isLocalNativeSource(widget)
+                    Button(local ? "Source Settings…" : "Manage Machines…") {store.openSettings(local ? .connections : .machines)}.buttonStyle(.bordered)
+                }
                 else if size.height/t>110 && !store.native.musicEnabled {Button("Source settings…") {store.openSettings(.connections)}.buttonStyle(.bordered)}
             }.padding(12).frame(maxWidth:.infinity,maxHeight:.infinity,alignment:.leading)
         }
@@ -105,17 +126,34 @@ struct MusicWidget: View {
         }.frame(maxWidth:.infinity,maxHeight:.infinity,alignment:.leading)
     }
     @ViewBuilder private func playbackControls(preview:Bool,presentation:MusicSourcePresentation,t:Double,compact:Bool)->some View {
-        if !presentation.allowsPlayback {
-            Text(presentation.source?.state == .ready ? (presentation.info.isPlaying ? "Playing · Read-only" : "Paused · Read-only") : "Read-only")
+        if presentation.allowsPlayback {
+            let playing=presentation.info.isPlaying || preview
+            HStack(spacing:(compact ? 6 : 12)*t) {
+                playback("backward.end.fill",action:.previous,label:"Previous track",presentation:presentation,t:t,compact:compact)
+                playback(playing ? "pause.fill" : "play.fill",action:playing ? .pause : .play,label:playing ? "Pause" : "Play",presentation:presentation,t:t,compact:compact)
+                playback("forward.end.fill",action:.next,label:"Next track",presentation:presentation,t:t,compact:compact)
+            }.fixedSize().disabled(presentation.source != nil && (sendingPlayback || !actionsEnabled))
+        } else if presentation.source?.state == .ready {
+            Text(presentation.info.isPlaying ? "Playing · Read-only" : "Paused · Read-only")
                 .font(retroFont(17*t,bold:false)).lineLimit(1)
-        } else { HStack(spacing:(compact ? 6 : 12)*t) {
-            playback("backward.end.fill",action:"previous",label:"Previous track",t:t,compact:compact)
-            playback(presentation.info.isPlaying || preview ? "pause.fill" : "play.fill",action:"playpause",label:presentation.info.isPlaying || preview ? "Pause" : "Play",t:t,compact:compact)
-            playback("forward.end.fill",action:"next",label:"Next track",t:t,compact:compact)
-        }.fixedSize() }
+        }
     }
-    private func playback(_ symbol:String,action:String,label:String,t:Double,compact:Bool)->some View {
-        Button { if !store.document.previewMode { Task { await store.performPlayback(action,for:widget.id) } } } label: {
+    private func playback(_ symbol:String,action:NowPlayingAction,label:String,presentation:MusicSourcePresentation,t:Double,compact:Bool)->some View {
+        Button {
+            guard !store.document.previewMode else {return}
+            if presentation.source != nil {
+                guard !sendingPlayback else {return}
+                sendingPlayback=true
+            }
+            playbackFailure=nil
+            Task {
+                defer {if presentation.source != nil {sendingPlayback=false}}
+                do {try await store.performPlayback(action,for:widget,presented:presentation)}
+                catch {
+                    if presentation.source != nil {playbackFailure=(widget.hostID,error.localizedDescription)}
+                }
+            }
+        } label: {
             Image(systemName:symbol).font(.system(size:(compact ? 18 : 22)*t,weight:.bold))
                 .frame(width:28*t,height:28*t).contentShape(Rectangle())
         }.buttonStyle(.plain).accessibilityLabel(label).help(label)

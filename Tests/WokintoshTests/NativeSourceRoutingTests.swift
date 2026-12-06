@@ -20,6 +20,20 @@ import FleetBridgeCore
         XCTAssertFalse(remote.info.isPlaying)
         XCTAssertEqual(remote.source?.state,.offline)
     }
+    func testOnlyFreshOptedInRemoteMusicOffersPlayback() throws {
+        let dir=directory();defer {try? FileManager.default.removeItem(at:dir)}
+        let store=DashboardStore(dataDirectory:dir,service:FleetBridgeStoreTests.Service())
+        store.serviceReady=true
+        var widget=Widget(kind:.music,frame:WidgetFrame(x:0,y:0,width:0.5,height:0.5));widget.hostID="remote"
+        let now=Date()
+        store.feeds["remote"]=FeedStatus(name:"Build Mac",snapshot:try snapshot(at:now))
+        XCTAssertFalse(store.musicSource(for:widget,at:now).allowsPlayback)
+        store.feeds["remote"]=FeedStatus(name:"Build Mac",snapshot:try snapshot(at:now,controlID:"852f1ae3-2174-41ad-82b2-d66bbacc069a"))
+        XCTAssertTrue(store.musicSource(for:widget,at:now).allowsPlayback)
+        XCTAssertFalse(store.musicSource(for:widget,at:now.addingTimeInterval(91)).allowsPlayback)
+        store.feeds["remote"]?.error="SSH disconnected"
+        XCTAssertFalse(store.musicSource(for:widget,at:now).allowsPlayback)
+    }
     func testCalendarUsesSelectedRemoteInventoryAndSwitchingSourceResetsOnlyCalendarIDs() throws {
         let dir=directory();defer {try? FileManager.default.removeItem(at:dir)}
         let store=DashboardStore(dataDirectory:dir)
@@ -50,17 +64,75 @@ import FleetBridgeCore
         var widget=Widget(kind:.music,frame:WidgetFrame(x:0,y:0,width:0.5,height:0.5));widget.hostID="remote"
         store.document.widgets=[widget]
         store.native.music=NowPlayingInfo(title:"Private local track")
-        await store.performPlayback("playpause",for:widget.id)
+        do {try await store.performPlayback(.pause,for:widget,presented:store.musicSource(for:widget));XCTFail("Missing remote playback permission")}
+        catch {}
         XCTAssertEqual(store.native.music.title,"Private local track")
     }
+    func testRemotePlaybackUsesDisplayedSourceAndExplicitAction() async throws {
+        let dir=directory();defer {try? FileManager.default.removeItem(at:dir)}
+        let service=FleetBridgeStoreTests.Service()
+        let store=DashboardStore(dataDirectory:dir,service:service)
+        store.serviceReady=true
+        var widget=Widget(kind:.music,frame:WidgetFrame(x:0,y:0,width:0.5,height:0.5));widget.hostID="remote"
+        store.document.widgets=[widget]
+        store.native.music=NowPlayingInfo(title:"Private local track")
+        store.feeds["remote"]=FeedStatus(name:"Build Mac",snapshot:try snapshot(controlID:"852f1ae3-2174-41ad-82b2-d66bbacc069a"))
+        try await store.performPlayback(.pause,for:widget,presented:store.musicSource(for:widget))
+        XCTAssertEqual(service.musicCommands,[FleetMusicCommand(hostID:"remote",controlID:"852f1ae3-2174-41ad-82b2-d66bbacc069a",action:.pause)])
+        XCTAssertEqual(store.native.music.title,"Private local track")
+    }
+    func testRemotePlaybackRejectsReplacedHelperSession() async throws {
+        let dir=directory();defer {try? FileManager.default.removeItem(at:dir)}
+        let service=FleetBridgeStoreTests.Service()
+        let store=DashboardStore(dataDirectory:dir,service:service)
+        store.serviceReady=true
+        var widget=Widget(kind:.music,frame:WidgetFrame(x:0,y:0,width:0.5,height:0.5));widget.hostID="remote"
+        store.document.widgets=[widget]
+        store.feeds["remote"]=FeedStatus(name:"Build Mac",snapshot:try snapshot(controlID:"852f1ae3-2174-41ad-82b2-d66bbacc069a"))
+        let displayed=store.musicSource(for:widget)
+        store.feeds["remote"]?.snapshot=try snapshot(controlID:"852f1ae3-2174-41ad-82b2-d66bbacc069b")
+        do {try await store.performPlayback(.next,for:widget,presented:displayed);XCTFail("Stale source should be rejected")}
+        catch FleetMusicError.changed {}
+        XCTAssertTrue(service.musicCommands.isEmpty)
+    }
+    func testRemotePlaybackPreservesSourceFailureForTheWidget() async throws {
+        let dir=directory();defer {try? FileManager.default.removeItem(at:dir)}
+        let service=FleetBridgeStoreTests.Service()
+        service.musicError = .unconfirmed
+        let store=DashboardStore(dataDirectory:dir,service:service)
+        store.serviceReady=true
+        var widget=Widget(kind:.music,frame:WidgetFrame(x:0,y:0,width:0.5,height:0.5));widget.hostID="remote"
+        store.document.widgets=[widget]
+        store.feeds["remote"]=FeedStatus(name:"Build Mac",snapshot:try snapshot(controlID:"852f1ae3-2174-41ad-82b2-d66bbacc069a"))
+        do {try await store.performPlayback(.next,for:widget,presented:store.musicSource(for:widget));XCTFail("Source failure was swallowed")}
+        catch FleetMusicError.unconfirmed {}
+        XCTAssertEqual(store.musicSource(for:widget).info.title,"Blue Hour")
+    }
+    func testThisMacUsesManagedMusicWithoutWokintoshAutomationAccess() async throws {
+        let dir=directory();defer {try? FileManager.default.removeItem(at:dir)}
+        let service=FleetBridgeStoreTests.Service()
+        let store=DashboardStore(dataDirectory:dir,service:service)
+        store.serviceReady=true
+        let widget=Widget(kind:.music,frame:WidgetFrame(x:0,y:0,width:0.5,height:0.5))
+        store.document.widgets=[widget]
+        store.feeds["local"]=FeedStatus(name:"This Mac",snapshot:try snapshot(controlID:"852f1ae3-2174-41ad-82b2-d66bbacc069a",musicStartup:"atLogin"))
+        let displayed=store.musicSource(for:widget)
+        XCTAssertEqual(displayed.info.title,"Blue Hour")
+        XCTAssertEqual(try XCTUnwrap(displayed.source).name,"This Mac")
+        try await store.performPlayback(.next,for:widget,presented:displayed)
+        XCTAssertEqual(service.musicCommands,[FleetMusicCommand(hostID:"remote",controlID:"852f1ae3-2174-41ad-82b2-d66bbacc069a",action:.next)])
+    }
     private func directory()->URL {FileManager.default.temporaryDirectory.appendingPathComponent("wokintosh-routing-"+UUID().uuidString)}
-    private func snapshot() throws->Snapshot {
-        let now=Date(),end=now.addingTimeInterval(3600)
+    private func snapshot(at now:Date=Date(),controlID:String?=nil,musicStartup:String?=nil) throws->Snapshot {
+        let end=now.addingTimeInterval(3600)
         let format=ISO8601DateFormatter()
-        let music:[String:Any]=["available":true,"updatedAt":format.string(from:now),"status":"Playing","title":"Blue Hour","artist":"Paper Satellites","album":"Evening","position":12,"duration":200,"isPlaying":true]
+        var music:[String:Any]=["available":true,"updatedAt":format.string(from:now),"status":"Playing","title":"Blue Hour","artist":"Paper Satellites","album":"Evening","position":12,"duration":200,"isPlaying":true]
+        if let controlID {music["controlID"]=controlID}
         let event:[String:Any]=["id":"planning","title":"Planning","startDate":format.string(from:now),"endDate":format.string(from:end),"isAllDay":false,"calendarID":"work","calendarTitle":"Work"]
         let calendar:[String:Any]=["available":true,"updatedAt":format.string(from:now),"status":"Upcoming","calendars":[["id":"work","title":"Work","sourceTitle":"Local"]],"events":[event]]
-        let json:[String:Any]=["schemaVersion":1,"host":["id":"remote","name":"Build Mac","platform":"macos"],"generatedAt":format.string(from:now),"sessions":[],"system":[:],"sharedSources":["version":1,"generatedAt":format.string(from:now),"music":music,"calendar":calendar]]
+        var shared:[String:Any]=["version":1,"generatedAt":format.string(from:now),"music":music,"calendar":calendar]
+        if let musicStartup {shared["musicStartup"]=musicStartup}
+        let json:[String:Any]=["schemaVersion":1,"host":["id":"remote","name":"Build Mac","platform":"macos"],"generatedAt":format.string(from:now),"sessions":[],"system":[:],"sharedSources":shared]
         return try Snapshot.decode(JSONSerialization.data(withJSONObject:json))
     }
 }

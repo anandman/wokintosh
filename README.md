@@ -74,18 +74,20 @@ This repository owns the macOS dashboard, native Music/Calendar sources, weather
 
 Wokintosh automatically installs one per-user FleetBridge LaunchAgent, without root. It starts at login and restarts after a crash. Files live under `~/Library/Application Support/FleetBridge`; the LaunchAgent is `~/Library/LaunchAgents/dev.fleetbridge.service.plist`. A compatible newer installation is reused rather than downgraded. Closing or deleting a client does not delete this shared service or its data.
 
-Migration privately backs up legacy inputs, preserves pairing, machine settings, review/Blocked/background-role state and existing published list IDs, and adds Fleet. If publishing was off it stays off. An established service is never overwritten from a stale dashboard layout. When the service is unavailable the dashboard shows cached readings offline, without starting another collector. Native source-side Music/Calendar readers still require Wokintosh on their source Mac. A native Mac agent app, OSC 7501, notifications and remote music control remain future work.
+Migration privately backs up legacy inputs, preserves pairing, machine settings, review/Blocked/background-role state and existing published list IDs, and adds Fleet. If publishing was off it stays off. An established service is never overwritten from a stale dashboard layout. When the service is unavailable the dashboard shows cached readings offline, without starting another collector.
 
 ## Remote Now Playing and Calendar
 
-Use another Mac’s Apple Music and selected calendars without connecting those sources on the display Mac.
+Use a Mac or Linux desktop as a Now Playing source. A Mac can also share selected calendars.
 
-1. Install Wokintosh 1.3 or later on the source Mac and keep it running; its dashboard can be closed.
-2. In that Mac’s **Settings → Connections → Share from this Mac**, enable **Share Now Playing** or **Share selected calendars**. Connect the local source above if needed, and select the calendars to share. Sharing is off by default; Calendar initially shares none.
-3. On the display Mac, connect that machine in **Settings → Machines** and choose **Install / Update** to install the latest collector.
-4. Select the machine in the Now Playing or Calendar widget’s **Content → Machine** setting.
+1. On the display Mac, connect the source in **Settings → Machines** and choose **Install / Update** to install the latest collector.
+2. For Apple Music on a Mac, open **Settings → Connections → Set Up FleetBridge Sources** on that Mac. Open Apple Music, click **Connect Apple Music**, and grant Automation access. Check **Open at login** and approve FleetBridge Sources in macOS Login Items if prompted. The source app can share after you close Wokintosh.
+3. On a Linux desktop with an MPRIS player, run `wokintosh-agent now-playing-source enable` as the user running the player. The FleetBridge user service starts at login.
+4. Select the source in the widget’s **Content → Machine** setting. **Machines** shows collection mode, the last successful snapshot, and the latest reported native source health.
 
-Remote sources are read-only, carry artwork or upcoming event titles/times over your existing SSH connection, and show stale/offline status. Calendar permissions stay on the source Mac. Notes, attendees, locations and links are not shared. Anyone able to use your SSH account on the source Mac can read its enabled shared sources. Sharing choices stay on that Mac and are excluded from setup exports and templates. Weather uses the location chosen separately for each widget.
+Playback controls are a separate opt-in. Turn on **Allow remote playback control** in FleetBridge Sources on the source Mac, or use `wokintosh-agent now-playing-source enable --allow-controls` on Linux. Playback requests go through the receiving Mac’s private FleetBridge service and the existing trusted SSH connection. Keep the player open.
+
+To share Calendar, connect Calendar on the source Mac, enable **Share selected calendars** in Wokintosh’s Connections settings, select the calendars, and keep Wokintosh running there. Only upcoming event titles and times are shared. Anyone able to use your SSH account on a source machine can read its enabled shared sources. Sharing choices stay on the source machine and are excluded from setup exports and templates.
 
 ## More
 

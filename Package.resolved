@@ -1,12 +1,12 @@
 {
-  "originHash" : "3a02bd7d347df58b13149a73a86bb216833cad4c3c9e57cca6840f97e4652493",
+  "originHash" : "941959d0f431196e77aadffa0df726ad61c42b8d7502ab23c3f37d7bb3f9c541",
   "pins" : [
     {
       "identity" : "fleetbridge",
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/anandman/fleetbridge.git",
       "state" : {
-        "revision" : "5e73935805dbf5cc2269ead55db7d8cf7212ede1"
+        "revision" : "a2ae08ef202ca58c37fb9d2723273a25c330e8ca"
       }
     },
     {

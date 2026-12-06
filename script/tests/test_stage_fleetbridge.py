@@ -72,6 +72,36 @@ class RuntimeStagingTests(unittest.TestCase):
                 module.refresh_manifest(args[2])
             self.assertEqual((args[2] / "manifest.json").read_bytes(), before)
 
+    def test_stages_sources_app_with_product_and_packager_from_the_checkout(self):
+        with tempfile.TemporaryDirectory() as path:
+            root = Path(path)
+            checkout, _, _, _, _ = self.fixture(root)
+            packager = checkout / "script/stage_sources_app.sh"
+            packager.parent.mkdir()
+            packager.write_text('''#!/bin/sh
+set -eu
+[ "$2" = --binary ]
+[ ! -e "$1" ]
+[ -f "$3" ]
+mkdir -p "$1/Contents/MacOS"
+cp "$3" "$1/Contents/MacOS/fleetbridge-sources"
+''')
+            packager.chmod(0o755)
+            binary = root / "Built Products/fleetbridge-sources"
+            binary.parent.mkdir()
+            binary.write_bytes(b"source helper from the pinned checkout")
+            destination = root / "Wokintosh.app/Contents/Helpers/FleetBridge Sources.app"
+            self.module().stage_sources_app(checkout, binary, destination)
+            self.assertEqual((destination / "Contents/MacOS/fleetbridge-sources").read_bytes(),
+                             b"source helper from the pinned checkout")
+            binary.write_bytes(b"updated source helper")
+            self.module().stage_sources_app(checkout, binary, destination)
+            self.assertEqual((destination / "Contents/MacOS/fleetbridge-sources").read_bytes(), b"updated source helper")
+            binary.unlink()
+            with self.assertRaises(subprocess.CalledProcessError):
+                self.module().stage_sources_app(checkout, binary, destination)
+            self.assertEqual((destination / "Contents/MacOS/fleetbridge-sources").read_bytes(), b"updated source helper")
+
 
 if __name__ == "__main__":
     unittest.main()
