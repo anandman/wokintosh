@@ -99,6 +99,28 @@ def resolved_checkout(root, scratch):
     return Path(checkout), pins[0]["state"]["revision"]
 
 
+def stage_sources_app(checkout, binary, destination, strip=False):
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(prefix=".fleetbridge-sources-", dir=destination.parent) as temporary:
+        candidate = Path(temporary) / destination.name
+        command = [str(checkout / "script/stage_sources_app.sh"), str(candidate), "--binary", str(binary)]
+        if strip:
+            command.append("--strip")
+        subprocess.run(command, stdout=subprocess.DEVNULL, check=True)
+        staged_binary = candidate / "Contents/MacOS/fleetbridge-sources"
+        if strip and str(Path.home()).encode() in staged_binary.read_bytes():
+            raise ValueError("Distribution source helper still contains a developer-home path")
+        previous = Path(temporary) / "Previous.app"
+        if destination.exists():
+            destination.rename(previous)
+        try:
+            candidate.rename(destination)
+        except BaseException:
+            if previous.exists():
+                previous.rename(destination)
+            raise
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--refresh-manifest", type=Path)
@@ -107,6 +129,7 @@ def main():
     parser.add_argument("--configuration", default="debug", choices=["debug", "release"])
     parser.add_argument("--destination", type=Path)
     parser.add_argument("--runtime", type=Path)
+    parser.add_argument("--sources-app", type=Path)
     parser.add_argument("--collector-resource", type=Path)
     args = parser.parse_args()
     if args.refresh_manifest:
@@ -120,6 +143,9 @@ def main():
     subprocess.run(command + ["--product", "fleetbridge"], check=True)
     products = Path(subprocess.check_output(command + ["--show-bin-path"], text=True).strip())
     print(stage(checkout, products / "fleetbridge", args.destination, revision, args.collector_resource,args.runtime))
+    if args.sources_app:
+        subprocess.run(command + ["--product", "fleetbridge-sources"], check=True)
+        stage_sources_app(checkout, products / "fleetbridge-sources", args.sources_app, strip=args.configuration == "release")
 
 
 if __name__ == "__main__":

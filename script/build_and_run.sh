@@ -28,7 +28,9 @@ PYPRIVACY
 fi
 python3 "$ROOT_DIR/script/stage_collector.py" "$(dirname "$BUILD_BINARY")" "$APP_BUNDLE/Contents/Resources/wokintosh_agent.py"
 python3 "$ROOT_DIR/script/stage_fleetbridge.py" --root "$ROOT_DIR" --scratch "$BUILD_DIR" --configuration "$CONFIGURATION" \
-    --destination "$APP_BUNDLE/Contents/Resources/FleetBridge" --runtime "$APP_BUNDLE/Contents/Helpers/fleetbridge" --collector-resource "$APP_BUNDLE/Contents/Resources/wokintosh_agent.py"
+    --destination "$APP_BUNDLE/Contents/Resources/FleetBridge" --runtime "$APP_BUNDLE/Contents/Helpers/fleetbridge" \
+    --collector-resource "$APP_BUNDLE/Contents/Resources/wokintosh_agent.py" \
+    --sources-app "$APP_BUNDLE/Contents/Helpers/FleetBridge Sources.app"
 cp "$ROOT_DIR/Sources/Wokintosh/Resources/Wokintosh.icns" "$APP_BUNDLE/Contents/Resources/Wokintosh.icns"
 RESOURCE_BUNDLE="$(dirname "$BUILD_BINARY")/Wokintosh_Wokintosh.bundle"
 source "$ROOT_DIR/script/sparkle.sh"

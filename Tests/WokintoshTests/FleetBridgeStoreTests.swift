@@ -13,6 +13,8 @@ import FleetBridgeRuntime
         var deferFetch=false
         var pendingFetch:CheckedContinuation<FleetBridgeSnapshot,Never>?
         var savedFetch:FleetBridgeSnapshot?
+        var musicCommands:[FleetMusicCommand]=[]
+        var musicError:FleetMusicError?
         func connect(bootstrap:()throws->ServiceBootstrap)async throws->DashboardServiceConnection {
             if unavailable {throw FleetBridgeError.unavailable}
             if engine.state.migration==nil {
@@ -32,6 +34,10 @@ import FleetBridgeRuntime
             try Task.checkCancellation();configurations+=1;try engine.updateConfiguration(next,expectedRevision:expectedRevision);return engine.snapshot
         }
         func perform(_ command:AgentControlCommand,view:AgentView)async throws->FleetBridgeSnapshot {try engine.apply(command,origin:.local(view));return engine.snapshot}
+        func controlNowPlaying(_ command:FleetMusicCommand)async throws {
+            musicCommands.append(command)
+            if let musicError {throw musicError}
+        }
         func pairing()async throws->PhonePairing? {nil}
         func rotateKey()async throws {}
     }

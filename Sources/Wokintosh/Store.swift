@@ -367,8 +367,24 @@ enum SettingsTab: String, CaseIterable, Identifiable {
     }
     func musicSource(for widget:Widget,at now:Date=Date())->MusicSourcePresentation {
         if document.previewMode {return MusicSourcePresentation(info:NowPlayingInfo(title:"Blue Hour",artist:"Paper Satellites",isPlaying:true,position:137,duration:253,updatedAt:now))}
-        if let hostID=widget.hostID,!isLocalNativeSource(widget) {return NativeSourcePresentation.music(hostID:hostID,feeds:feeds,at:now)}
-        return MusicSourcePresentation(info:native.music)
+        let local=isLocalNativeSource(widget)
+        var presentation:MusicSourcePresentation
+        if local {
+            guard let feed=feeds["local"],let snapshot=feed.snapshot,snapshot.sharedSources?.musicStartup != nil else {
+                return MusicSourcePresentation(info:native.music)
+            }
+            presentation=NativeSourcePresentation.music(hostID:snapshot.host.id,feeds:["local":feed],at:now)
+            presentation.source?.name="This Mac"
+        } else if let hostID=widget.hostID {
+            presentation=NativeSourcePresentation.music(hostID:hostID,feeds:feeds,at:now)
+        } else {
+            return MusicSourcePresentation(info:native.music)
+        }
+        if !serviceReady || serviceProblem != nil {presentation.controlID=nil}
+        if local && !presentation.allowsPlayback && native.musicConnectionKnown && native.musicConnected {
+            return MusicSourcePresentation(info:presentation.source?.state == .ready ? presentation.info : native.music)
+        }
+        return presentation
     }
     func calendarSource(for widget:Widget,at now:Date=Date())->CalendarSourcePresentation {
         if document.previewMode {
@@ -380,10 +396,21 @@ enum SettingsTab: String, CaseIterable, Identifiable {
     }
     func calendarEvents(for widget:Widget) -> [CalendarEntry] {calendarSource(for:widget).info.events(for:widget.calendarOptions)}
 
-    func performPlayback(_ action:String,for widgetID:UUID) async {
-        guard !document.previewMode,let widget=document.widgets.first(where:{$0.id == widgetID}),widget.kind == .music,
-              musicSource(for:widget).allowsPlayback else {return}
-        await native.performPlayback(action)
+    func performPlayback(_ action:NowPlayingAction,for selection:Widget,presented:MusicSourcePresentation) async throws {
+        guard !document.previewMode,let widget=document.widgets.first(where:{$0.id == selection.id}),
+              widget.kind == .music,widget.hostID == selection.hostID else {throw FleetMusicError.changed}
+        let current=musicSource(for:widget)
+        guard (current.source == nil) == (presented.source == nil) else {throw FleetMusicError.changed}
+        if presented.source == nil {
+            let nativeAction=(action == .play || action == .pause) ? "playpause" : action.rawValue
+            await native.performPlayback(nativeAction)
+            return
+        }
+        guard let controlID=presented.controlID,presented.allowsPlayback else {throw FleetMusicError.disabled}
+        guard serviceReady,serviceProblem==nil,let serviceAccess else {throw FleetBridgeError.unavailable}
+        let hostID=isLocalNativeSource(widget) ? feeds["local"]?.snapshot?.host.id : widget.hostID
+        guard let hostID,current.controlID == controlID else {throw FleetMusicError.changed}
+        try await serviceAccess.controlNowPlaying(FleetMusicCommand(hostID:hostID,controlID:controlID,action:action))
     }
     func setSharingOptions(_ options:SourceSharingOptions) {
         do {try sharing.setOptions(options);publishSharedSources()}

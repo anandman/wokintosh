@@ -6,7 +6,10 @@ struct SourceSharingSettings:View {
     @ObservedObject var sharing:SourceSharing
     var body:some View {
         Section("Share from this Mac") {
-            Toggle("Share Now Playing",isOn:option(\.shareMusic))
+            SourceHelperSetupButton()
+            Text("Use FleetBridge Sources to share Now Playing at login and choose whether to allow playback controls.")
+                .font(.caption).foregroundStyle(.secondary)
+            Toggle("Share Now Playing while Wokintosh is open",isOn:option(\.shareMusic))
             Toggle("Share selected calendars",isOn:option(\.shareCalendar))
             if sharing.options.shareCalendar {
                 if !store.native.calendar.authorized {
@@ -32,7 +35,7 @@ struct SourceSharingSettings:View {
                     .font(.caption).foregroundStyle(.secondary)
             }
             Text(sharing.status).font(.caption).foregroundStyle(.secondary)
-            Text("Keep Wokintosh running on this Mac; its dashboard can be closed. On another Mac, connect this machine in Machines, then select it in a Now Playing or Calendar widget.")
+            Text("Calendar and Wokintosh’s Now Playing sharing require Wokintosh to run on this Mac. Connect this machine in Machines on the receiving Mac, then select it in the widget’s settings.")
                 .font(.caption).foregroundStyle(.secondary)
             Text("Anyone using your SSH account on this Mac can read sources you share. Sharing choices stay on this Mac and are excluded from exported setups and templates.")
                 .font(.caption).foregroundStyle(.secondary)
@@ -52,15 +55,19 @@ struct MusicWidgetSettings:View {
     var body:some View {
         let presentation=store.musicSource(for:widget)
         Form {
-            Section("Apple Music") {
+            Section("Now Playing") {
                 WidgetMachinePicker(store:store,widget:widget)
                 if let source=presentation.source {
-                    Text("Read-only from \(source.name)").font(.callout)
+                    let local=store.isLocalNativeSource(widget)
+                    Text(local ? "Managed by FleetBridge Sources" : (presentation.allowsPlayback ? "Playback controls for \(source.name)" : "Read-only from \(source.name)")).font(.callout)
                     if let warning=source.warning {Text(warning).foregroundStyle(.orange)}
                     Text(presentation.info.status).foregroundStyle(.secondary)
-                    Text("Enable Share Now Playing in Wokintosh’s Connections settings on that Mac, and install its 1.3 collector in Machines.")
-                        .font(.caption).foregroundStyle(.secondary)
-                    Button("Manage Machines…") {store.openSettings(.machines)}
+                    if local {
+                        SourceHelperSetupButton().disabled(store.document.previewMode)
+                    } else {
+                        if !presentation.allowsPlayback {Text(remoteSetup(for:source)).font(.caption).foregroundStyle(.secondary)}
+                        Button("Manage Machines…") {store.openSettings(.machines)}
+                    }
                 } else {
                     ConnectionStatusLabel(connected:store.native.musicConnected,known:store.native.musicConnectionKnown)
                     Text(store.native.music.status).foregroundStyle(.secondary)
@@ -69,9 +76,19 @@ struct MusicWidgetSettings:View {
                 }
             }
             Section {
-                Text("Shows the selected Mac’s current track and album artwork. Playback controls are available for This Mac; remote sources are read-only.")
+                Text("Shows the selected machine’s current track and album artwork. Remote playback controls require permission on the source machine.")
                     .font(.callout).foregroundStyle(.secondary)
             }
         }.formStyle(.grouped)
+    }
+
+    private func remoteSetup(for source:RemoteSourceStatus)->String {
+        if source.state == .offline {return "Check the SSH connection to \(source.name) in Machines."}
+        if source.state == .stale {return "Check that the Now Playing source is running on \(source.name), then refresh Machines."}
+        let platform=store.feeds.values.first{$0.snapshot?.host.id == widget.hostID}?.snapshot?.host.platform
+        if platform?.lowercased() == "linux" {
+            return "On \(source.name), enable sharing with wokintosh-agent now-playing-source enable. Add --allow-controls to allow playback controls. Update its collector in Machines if needed."
+        }
+        return "On \(source.name), open Connections and choose Set Up FleetBridge Sources. Enable Now Playing sharing and choose whether to allow playback controls. Update its collector in Machines if needed."
     }
 }

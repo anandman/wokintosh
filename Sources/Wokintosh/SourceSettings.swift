@@ -113,7 +113,7 @@ struct MachinesSettingsView: View {
     var body: some View {
         Form {
             Section("Machines") {
-                Text("Agents and System are collected automatically. Add another Mac or Linux machine using its existing SSH keys and host trust. Macs can also share Now Playing and selected calendars through Wokintosh 1.3.")
+                Text("FleetBridge collects Agents and System. Connect a Mac or Linux machine using its existing SSH keys and host trust.")
                     .font(.caption).foregroundStyle(.secondary)
                 HStack {
                     Text("Collector updates").font(.headline)
@@ -139,7 +139,8 @@ struct MachinesSettingsView: View {
                             .buttonStyle(.plain).accessibilityLabel("Dismiss machine information")
                     }
                 }
-                machineRow(id: "local", name: "This Mac", detail: "Local collector", feed: store.feeds["local"])
+                machineRow(id: "local", name: "This Mac", detail: localCollectorStartup, feed: store.feeds["local"])
+                SourceHelperSetupButton().disabled(store.document.previewMode)
                 if store.collectorUpdate(for:store.feeds["local"]) == .observerUpdateAvailable {
                     Button("Update Status Observer…") { pendingInstalls = [.localObserver] }
                         .disabled(working)
@@ -250,6 +251,13 @@ struct MachinesSettingsView: View {
         }
     }
 
+    private var localCollectorStartup:String {
+        if store.document.previewMode {return "Preview mode"}
+        if !store.usesService {return "Local collector runs while Wokintosh is open"}
+        if store.serviceReady && store.serviceProblem == nil {return "FleetBridge starts at login"}
+        return store.serviceProblem == nil ? "Waiting for FleetBridge" : "FleetBridge unavailable"
+    }
+
     private func machineRow(id: String, name: String, detail: String, feed: FeedStatus?, enabled: Bool = true) -> some View {
         HStack(alignment: .top, spacing: 8) {
             Image(systemName: feed?.connected == true && enabled ? "checkmark.circle.fill" : "circle")
@@ -257,8 +265,14 @@ struct MachinesSettingsView: View {
             VStack(alignment: .leading, spacing: 3) {
                 Text(name)
                 Text(detail).font(.caption).foregroundStyle(.secondary)
+                if id != "local" {Text("SSH collector runs on demand").font(.caption).foregroundStyle(.secondary)}
                 Text(!enabled ? "Disabled" : (feed?.error ?? (feed?.connected == true ? "Connected" : "Waiting for collector")))
                     .font(.caption).foregroundStyle(.secondary).lineLimit(2)
+                if let feed,let snapshot=feed.snapshot {
+                    Text("Last successful snapshot \(snapshot.generatedAt.formatted(date:.abbreviated,time:.shortened))")
+                        .font(.caption).foregroundStyle(.secondary)
+                    if enabled {nativeSourceHealth(feed:feed,snapshot:snapshot)}
+                }
                 if enabled,let update=store.collectorUpdate(for:feed) {
                     Text(((feed?.snapshot?.collector?.version).map{"Collector \($0) · "} ?? "") + update.message)
                         .font(.caption).foregroundStyle(update.needsUpdate || update == .observerUnavailable ? Color.orange : Color.secondary)
@@ -267,6 +281,41 @@ struct MachinesSettingsView: View {
                     CollectorInstallationStatusView(entry: entry)
                 }
             }
+        }
+    }
+
+    @ViewBuilder private func nativeSourceHealth(feed:FeedStatus,snapshot:Snapshot)->some View {
+        let sourceFeed=["selected":feed]
+        let music=NativeSourcePresentation.music(hostID:snapshot.host.id,feeds:sourceFeed)
+        if let status=music.source {
+            sourceHealth("Now Playing",status:status,detail:music.allowsPlayback ? "Shared · Playback controls enabled" : "Shared · Read-only",
+                         unavailable:music.info.status)
+            if let startup=snapshot.sharedSources?.musicStartup {
+                Text("\(status.state == .stale || status.state == .offline ? "Last reported Now Playing startup" : "Now Playing startup") · \(musicStartupLabel(startup))")
+                    .font(.caption).foregroundStyle(startup == .approvalRequired ? Color.orange : Color.secondary)
+            }
+        }
+        if snapshot.host.platform.lowercased() == "macos" {
+            let calendar=NativeSourcePresentation.calendar(hostID:snapshot.host.id,feeds:sourceFeed)
+            if let status=calendar.source {
+                sourceHealth("Calendar",status:status,detail:"Shared",unavailable:calendar.info.status)
+            }
+        }
+    }
+
+    private func sourceHealth(_ name:String,status:RemoteSourceStatus,detail:String,unavailable:String)->some View {
+        let label=status.state == .unavailable && !unavailable.isEmpty ? unavailable : (status.warning ?? detail)
+        return Text("\(name) · \(label)").font(.caption)
+            .foregroundStyle(status.state == .ready || status.state == .notShared ? Color.secondary : Color.orange)
+            .lineLimit(2).help(label)
+    }
+
+    private func musicStartupLabel(_ startup:MusicStartup)->String {
+        switch startup {
+        case .atLogin: return "Starts at login"
+        case .manual: return "Start manually"
+        case .approvalRequired: return "Login item needs approval"
+        case .unknown: return "Unknown"
         }
     }
 

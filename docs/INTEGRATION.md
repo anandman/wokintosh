@@ -10,13 +10,14 @@ Wokintosh 2.2.5 bundles FleetBridge 0.3.1 and collector 2.1.4. FleetBridge can s
 
 ## Build and bundle
 
-Fresh clones need no adjacent repository. SwiftPM resolves the pinned backend. The dashboard's build helper reads that resolved checkout, verifies its Git revision, separately builds its `fleetbridge` executable and stages:
+Fresh clones need no adjacent repository. SwiftPM resolves the pinned backend. The dashboard's build helper reads that checkout, verifies its Git revision, and builds the `fleetbridge` and `fleetbridge-sources` executables.
 
 - `Contents/Helpers/fleetbridge`: signed executable, no Python/resource files in the code directory.
+- `Contents/Helpers/FleetBridge Sources.app`: source setup app with its own bundle identity and Apple Events entitlement.
 - `Contents/Resources/FleetBridge`: canonical collector and manifest with backend revision, protocol/runtime version and runtime/collector SHA-256 hashes.
 - `Contents/Resources/wokintosh_agent.py`: matching collector resource for explicit remote installation and observer updates.
 
-Sign the helper with identifier `dev.fleetbridge.service`, refresh its manifest hash after signing, then sign the parent app. `script/sign_app.sh` handles this and the nested Sparkle components inside-out. Signing must not change the collector or its digest. `script/stage_fleetbridge.py` rejects a mismatched checkout or collector before replacing a staged candidate. Development builds use ad-hoc signing; distribution uses the existing Developer ID/notarization/Sparkle workflow.
+Sign the service executable with identifier `dev.fleetbridge.service` and refresh its manifest hash. `script/sign_app.sh` signs the source setup app and Sparkle before signing the parent app. `script/stage_fleetbridge.py` checks the pinned checkout and collector before replacing the staged files. Development builds use ad-hoc signing. Distribution uses the existing Developer ID, notarization and Sparkle workflow.
 
 ## Authority and lifecycle
 
@@ -32,4 +33,6 @@ A one-shot private bootstrap transfers the existing key to the service's Keychai
 
 Mobile publishing stays opt-in, with the existing private Tailscale Serve HTTPS 9443 route to loopback 8787. Mobile keys authorize only published feeds and explicitly enabled agent bookkeeping; administration uses a separate ephemeral loopback port and private credential. Never forward that administration port.
 
-System and native shared-source payloads pass through FleetBridge without protocol changes. Wokintosh retains local Music/Calendar readers and permission prompts on source Macs; those source apps must remain running. Display-side Wokintosh may close while Agent collection/publishing continues. Remote music control, OSC 7501, notifications and Commandore's future presentation changes are deferred.
+FleetBridge Sources handles Apple Music Automation in the signed-in macOS session. Wokintosh installs the signed app in `~/Applications` on explicit setup when a verified standalone copy is absent. The source app manages its own login item and sharing choices. Linux publishes Now Playing through its MPRIS user service. Wokintosh continues to own local Calendar access and calendar sharing.
+
+Source snapshots carry optional Now Playing startup and control information under protocol 1. Desktop playback uses the authenticated FleetBridge administration API. The service verifies the selected host and current source session before dispatching a fixed action through its collector, over SSH for a remote machine. Older source publications continue to provide read-only Now Playing.
