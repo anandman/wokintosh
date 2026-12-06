@@ -36,6 +36,7 @@ import SwiftUI
     private var screenObserver:NSObjectProtocol?
     private var dockPreferenceSubscription:AnyCancellable?
     private var nativeFullscreenSubscription:AnyCancellable?
+    private var weatherQuitTimeout:Task<Void,Never>?
     func applicationDidFinishLaunching(_ notification: Notification) {
         store.updates.start()
         makeMenu()
@@ -161,7 +162,6 @@ import SwiftUI
         }
     }
     func openSettings() {
-        store.refreshSourceConnections(includeCalendarInventory:store.settingsTab == .connections)
         if let settings { settings.makeKeyAndOrderFront(nil);NSApp.activate(ignoringOtherApps:true);return }
         let window=NSWindow(contentRect:NSRect(x:0,y:0,width:1560,height:920),styleMask:[.titled,.closable,.miniaturizable,.resizable],backing:.buffered,defer:false)
         window.title="Wokintosh — Dashboard & Settings"
@@ -311,11 +311,35 @@ import SwiftUI
         guard store.document.presentationEnabled else{return}
         requestPresentation(on:store.document.displayID,bringToFront:false)
     }
-    func applicationDidBecomeActive(_ notification:Notification) {store.refreshSourceConnections(includeCalendarInventory:settings?.isVisible == true && store.settingsTab == .connections);presentNextMessage()}
+    func applicationDidBecomeActive(_ notification:Notification) {
+        presentNextMessage()
+        Task { await store.refresh() }
+    }
     func applicationShouldTerminateAfterLastWindowClosed(_ sender:NSApplication)->Bool { false }
     func applicationShouldHandleReopen(_ sender:NSApplication,hasVisibleWindows:Bool)->Bool { dashboard?.makeKeyAndOrderFront(nil);return true }
     func windowWillClose(_ notification:Notification) {
         if notification.object as? NSWindow === dashboard {suspendPresentation(remember:false)}
     }
+    func applicationShouldTerminate(_ sender:NSApplication)->NSApplication.TerminateReply {
+        if weatherQuitTimeout != nil {return .terminateLater}
+        guard store.weatherConfigurationPending else {return .terminateNow}
+        weatherQuitTimeout=Task {
+            do {try await Task.sleep(for:.seconds(3))} catch {return}
+            finishWeatherQuit(sender)
+        }
+        Task {
+            await store.flushWeatherConfigurationBeforeQuit()
+            finishWeatherQuit(sender)
+        }
+        return .terminateLater
+    }
+
+    private func finishWeatherQuit(_ sender:NSApplication) {
+        guard let timeout=weatherQuitTimeout else {return}
+        weatherQuitTimeout=nil
+        timeout.cancel()
+        sender.reply(toApplicationShouldTerminate:true)
+    }
+
     func applicationWillTerminate(_ notification:Notification) {store.publisher.shutdown();store.saveNow()}
 }

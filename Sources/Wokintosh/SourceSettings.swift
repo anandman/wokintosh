@@ -4,89 +4,31 @@ import FleetBridgeCore
 
 struct ConnectionsSettingsView: View {
     @ObservedObject var store: DashboardStore
-    @State private var refreshingAccess = false
 
     var body: some View {
         Form {
+            Section("Sources on This Mac") {
+                SourceHelperSetupButton().disabled(store.document.previewMode)
+                Text("Connect Apple Music and Calendar in FleetBridge Sources. Choose separately what other machines can read or control.")
+                    .font(.caption).foregroundStyle(.secondary)
+            }
             Section("Apple Music") {
-                ConnectionStatusLabel(connected: store.native.musicConnected, known: store.native.musicConnectionKnown)
-                Text(store.native.music.status).foregroundStyle(.secondary)
-                if !store.native.music.artworkStatus.isEmpty { Text(store.native.music.artworkStatus).font(.caption).foregroundStyle(.secondary) }
-                if store.native.musicConnected {
-                    Toggle("Read Now Playing from Apple Music", isOn: Binding(
-                        get: { store.native.musicEnabled },
-                        set: { enabled in
-                            store.native.musicEnabled = enabled
-                            if enabled { Task { await store.native.refresh(document: store.document) } }
-                        }
-                    ))
+                let music=store.musicSource(hostID:nil)
+                Text(music.info.status).foregroundStyle(.secondary)
+                if store.feeds["local"]?.snapshot?.sharedSources?.musicStartup == .approvalRequired {
+                    Label("Login item needs approval",systemImage:"exclamationmark.circle").foregroundStyle(.orange)
                 }
-                Toggle("Look up missing artwork in Apple’s catalog", isOn: Binding(
-                    get: { store.native.musicCatalogArtworkEnabled },
-                    set: { enabled in
-                        store.native.musicCatalogArtworkEnabled = enabled
-                        Task { await store.native.refresh(document: store.document) }
-                    }
-                ))
-                Text("When Music does not expose a cover, send the current title, artist and album to Apple to find a matching cover.")
-                    .font(.caption).foregroundStyle(.secondary)
-                HStack {
-                    Button(store.native.musicConnectionKnown && !store.native.musicConnected ? "Connect Apple Music…" : "Refresh Access") {
-                        refreshAccess { if store.native.musicConnectionKnown && !store.native.musicConnected { await store.native.connectMusic() } }
-                    }.disabled(refreshingAccess)
-                    Button("Manage Permissions…") { openPrivacy("Privacy_Automation") }
-                }
-                Text("Apple Music must be open to read its current track. Access status is separate from playback.")
-                    .font(.caption).foregroundStyle(.secondary)
+                Text("Apple Music must be open to read its current track.").font(.caption).foregroundStyle(.secondary)
             }
             Section("Calendar") {
-                ConnectionStatusLabel(connected: store.native.calendar.authorized)
-                Text(store.native.calendar.status).foregroundStyle(.secondary)
-                HStack {
-                    Button(store.native.calendar.authorized ? "Refresh Access" : "Connect Calendar…") {
-                        refreshAccess { if !store.native.calendar.authorized { await store.native.requestCalendarAccess() } }
-                    }.disabled(refreshingAccess)
-                    Button("Manage Permissions…") { openPrivacy("Privacy_Calendars") }
+                let calendar=store.calendarSource(hostID:nil)
+                Text(calendar.info.status).foregroundStyle(.secondary)
+                if store.feeds["local"]?.snapshot?.sharedSources?.calendarStartup == .approvalRequired {
+                    Label("Login item needs approval",systemImage:"exclamationmark.circle").foregroundStyle(.orange)
                 }
-                Text("Choose calendars, title filters, and event display options in each Calendar widget’s Content settings.")
-                    .font(.caption).foregroundStyle(.secondary)
-            }
-            SourceSharingSettings(store:store,sharing:store.sharing)
-            Section {
-                Text("Permission is requested only when you connect a source. Weather locations are configured separately for each Weather widget.")
-                    .font(.caption).foregroundStyle(.secondary)
+                Text("Choose calendars and title filters in each Calendar widget’s Content settings.").font(.caption).foregroundStyle(.secondary)
             }
         }.formStyle(.grouped)
-    }
-
-    private func refreshAccess(_ connect: @escaping () async -> Void) {
-        refreshingAccess = true
-        Task {
-            await connect()
-            await store.native.refreshConnectionStatus()
-            refreshingAccess = false
-        }
-    }
-
-    private func openPrivacy(_ pane: String) {
-        if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?\(pane)") {
-            NSWorkspace.shared.open(url)
-        }
-    }
-}
-
-struct ConnectionStatusLabel: View {
-    let connected: Bool
-    var known = true
-    var body: some View {
-        if known {
-            Label(connected ? "Connected" : "Not connected", systemImage: connected ? "checkmark.circle.fill" : "circle")
-                .foregroundStyle(connected ? Color.green : Color.secondary)
-                .accessibilityLabel(connected ? "Connection access granted" : "Connection access not granted")
-        } else {
-            Label("Open Apple Music to verify access", systemImage: "questionmark.circle")
-                .foregroundStyle(.secondary)
-        }
     }
 }
 
@@ -288,17 +230,21 @@ struct MachinesSettingsView: View {
         let sourceFeed=["selected":feed]
         let music=NativeSourcePresentation.music(hostID:snapshot.host.id,feeds:sourceFeed)
         if let status=music.source {
-            sourceHealth("Now Playing",status:status,detail:music.allowsPlayback ? "Shared · Playback controls enabled" : "Shared · Read-only",
+            sourceHealth("Now Playing",status:status,detail:music.allowsPlayback ? "Playback controls enabled" : "Read-only",
                          unavailable:music.info.status)
             if let startup=snapshot.sharedSources?.musicStartup {
-                Text("\(status.state == .stale || status.state == .offline ? "Last reported Now Playing startup" : "Now Playing startup") · \(musicStartupLabel(startup))")
+                Text("\(status.state == .stale || status.state == .offline ? "Last reported Now Playing startup" : "Now Playing startup") · \(sourceStartupLabel(startup))")
                     .font(.caption).foregroundStyle(startup == .approvalRequired ? Color.orange : Color.secondary)
             }
         }
         if snapshot.host.platform.lowercased() == "macos" {
             let calendar=NativeSourcePresentation.calendar(hostID:snapshot.host.id,feeds:sourceFeed)
             if let status=calendar.source {
-                sourceHealth("Calendar",status:status,detail:"Shared",unavailable:calendar.info.status)
+                sourceHealth("Calendar",status:status,detail:"Connected",unavailable:calendar.info.status)
+                if let startup=snapshot.sharedSources?.calendarStartup {
+                    Text("\(status.state == .stale || status.state == .offline ? "Last reported Calendar startup" : "Calendar startup") · \(sourceStartupLabel(startup))")
+                        .font(.caption).foregroundStyle(startup == .approvalRequired ? Color.orange : Color.secondary)
+                }
             }
         }
     }
@@ -310,7 +256,7 @@ struct MachinesSettingsView: View {
             .lineLimit(2).help(label)
     }
 
-    private func musicStartupLabel(_ startup:MusicStartup)->String {
+    private func sourceStartupLabel(_ startup:MusicStartup)->String {
         switch startup {
         case .atLogin: return "Starts at login"
         case .manual: return "Start manually"

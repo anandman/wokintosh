@@ -20,9 +20,6 @@ struct SettingsView: View {
             UpdateSettingsView(updates: store.updates)
                 .tabItem { Label("Updates", systemImage: "arrow.down.circle") }.tag(SettingsTab.updates)
         }
-        .onChange(of: store.settingsTab) { _, tab in
-            if tab == .connections { store.refreshSourceConnections(includeCalendarInventory:true) }
-        }
         .padding(16)
         .frame(minWidth: 1050, minHeight: 720)
     }

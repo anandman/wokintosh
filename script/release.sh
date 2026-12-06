@@ -20,12 +20,15 @@ WOKINTOSH_ENABLE_UPDATES=1 WOKINTOSH_STAGE_DIR="$RELEASE_STAGE" WOKINTOSH_CONFIG
 "$ROOT_DIR/script/sign_app.sh" "$APP"
 codesign --verify --deep --strict --verbose=2 "$APP"
 codesign -d --entitlements - --xml "$APP" > "$RELEASE_STAGE/signed-entitlements.plist" 2>/dev/null
-python3 - "$RELEASE_STAGE/signed-entitlements.plist" <<'PY'
-import plistlib,sys
-with open(sys.argv[1],'rb') as f: entitlements=plistlib.load(f)
-assert entitlements == {'com.apple.security.automation.apple-events': True,
-                        'com.apple.security.personal-information.calendars': True}, entitlements
-PY
+codesign -d --entitlements - --xml "$APP/Contents/Helpers/FleetBridge Sources.app" > "$RELEASE_STAGE/signed-source-entitlements.plist" 2>/dev/null
+python3 - "$RELEASE_STAGE/signed-entitlements.plist" "$RELEASE_STAGE/signed-source-entitlements.plist" <<'PYENTITLEMENTS'
+import plistlib, sys
+from pathlib import Path
+host, sources = [plistlib.loads(data) if (data := Path(path).read_bytes()) else {} for path in sys.argv[1:]]
+assert host == {}, host
+assert sources.get('com.apple.security.automation.apple-events') is True, sources
+assert sources.get('com.apple.security.personal-information.calendars') is True, sources
+PYENTITLEMENTS
 notarize() {
     local artifact="$1" log="$2"
     xcrun notarytool submit "$artifact" --keychain-profile "$WOKINTOSH_NOTARY_PROFILE" \

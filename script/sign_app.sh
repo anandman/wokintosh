@@ -18,6 +18,5 @@ for code in "$FRAMEWORK/Versions/B/Autoupdate" "$FRAMEWORK/Versions/B/Updater.ap
     codesign --force --sign "$WOKINTOSH_SIGNING_IDENTITY" --options runtime --timestamp --preserve-metadata=entitlements "$code"
 done
 codesign --force --sign "$WOKINTOSH_SIGNING_IDENTITY" --options runtime --timestamp "$FRAMEWORK"
-codesign --force --sign "$WOKINTOSH_SIGNING_IDENTITY" --options runtime --timestamp \
-    --entitlements "$ROOT_DIR/script/Wokintosh.entitlements" "$APP"
+codesign --force --sign "$WOKINTOSH_SIGNING_IDENTITY" --options runtime --timestamp "$APP"
 codesign --verify --deep --strict --verbose=2 "$APP"

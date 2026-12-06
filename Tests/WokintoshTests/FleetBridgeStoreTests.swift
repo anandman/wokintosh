@@ -15,6 +15,19 @@ import FleetBridgeRuntime
         var savedFetch:FleetBridgeSnapshot?
         var musicCommands:[FleetMusicCommand]=[]
         var musicError:FleetMusicError?
+        var weatherConfigurations:[[FleetWeatherLocation]]=[]
+        var weatherReadings:[FleetWeatherReading]=[]
+        var failWeatherConfiguration=false
+        var onWeatherConfiguration:(([FleetWeatherLocation])->Void)?
+        var beforeWeatherConfiguration:(() async -> Void)?
+        func configureWeather(_ locations:[FleetWeatherLocation])async throws {
+            weatherConfigurations.append(locations)
+            if failWeatherConfiguration {throw FleetBridgeError.unavailable}
+            await beforeWeatherConfiguration?()
+            onWeatherConfiguration?(locations)
+        }
+        func weather()async throws->[FleetWeatherReading] {weatherReadings}
+        func searchWeatherPlaces(_ query:String)async throws->[PlaceResult] {[]}
         func connect(bootstrap:()throws->ServiceBootstrap)async throws->DashboardServiceConnection {
             if unavailable {throw FleetBridgeError.unavailable}
             if engine.state.migration==nil {
@@ -182,11 +195,15 @@ import FleetBridgeRuntime
         let publisher=WidgetPublisher(directory:directory,credentials:EmptyCredentials(),servesNetwork:false)
         let store=DashboardStore(dataDirectory:directory,publisher:publisher,service:Service())
         store.document.widgets=[]
-        let layout=store.document,sharing=store.sharing.options
+        let layout=store.document
+        let legacySettings=directory.appendingPathComponent("sharing-settings.json")
+        try FileManager.default.createDirectory(at:directory,withIntermediateDirectories:true)
+        let sharing=Data(#"{"shareMusic":false,"shareCalendar":true,"calendarIDs":["work"]}"#.utf8)
+        try sharing.write(to:legacySettings)
         let transfer=try store.makeServiceBootstrap()
         XCTAssertEqual(transfer.state.configuration.views.map(\.name),["Fleet"])
         XCTAssertEqual(transfer.state.configuration.publishing.enabled,false)
-        XCTAssertEqual(store.document,layout);XCTAssertEqual(store.sharing.options,sharing)
+        XCTAssertEqual(store.document,layout);XCTAssertEqual(try Data(contentsOf:legacySettings),sharing)
         let oldID=UUID();var options=publisher.options;options.selectedWidgetIDs=[oldID]
         var old=Widget(kind:.agents,frame:WidgetFrame(x:0,y:0,width:1,height:1));old.id=oldID
         try publisher.setOptions(options,widgets:[old]);store.document.widgets=[old]

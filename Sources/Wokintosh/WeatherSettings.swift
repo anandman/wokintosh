@@ -20,7 +20,7 @@ struct WeatherWidgetSettings: View {
                         .textFieldStyle(.roundedBorder)
                         .accessibilityLabel("Search for this widget’s weather location")
                     Button(searching ? "Searching…" : "Search") { search() }
-                        .disabled(searching || query.trimmingCharacters(in: .whitespacesAndNewlines).count < 2)
+                        .disabled(store.document.previewMode || searching || query.trimmingCharacters(in: .whitespacesAndNewlines).count < 2)
                 }
                 if !places.isEmpty {
                     List(places) { place in
@@ -45,13 +45,12 @@ struct WeatherWidgetSettings: View {
                     get: { widget.weatherOptions.fahrenheit },
                     set: { fahrenheit in
                         store.change(widget.id) { $0.weatherOptions.fahrenheit = fahrenheit }
-                        refreshWeather()
                     }
                 )) {
                     Text("Celsius (°C)").tag(false)
                     Text("Fahrenheit (°F)").tag(true)
                 }
-                Text(store.native.weather(for: widget).status).font(.caption).foregroundStyle(.secondary)
+                Text(store.weather(for: widget).status).font(.caption).foregroundStyle(.secondary)
             }
             Section {
                 HStack {
@@ -64,12 +63,12 @@ struct WeatherWidgetSettings: View {
     }
 
     private func search() {
-        guard !searching, query.trimmingCharacters(in: .whitespacesAndNewlines).count >= 2 else { return }
+        guard !store.document.previewMode, !searching, query.trimmingCharacters(in: .whitespacesAndNewlines).count >= 2 else { return }
         searching = true
         searchError = nil
         Task {
             do {
-                places = try await store.native.searchPlaces(query: query)
+                places = try await store.searchWeatherPlaces(query)
                 if places.isEmpty { searchError = "No places found. Try a nearby city or another spelling." }
             } catch {
                 searchError = error.localizedDescription
@@ -86,10 +85,6 @@ struct WeatherWidgetSettings: View {
         }
         places = []
         searchError = nil
-        refreshWeather()
     }
 
-    private func refreshWeather() {
-        Task { await store.native.refresh(document: store.document) }
-    }
 }

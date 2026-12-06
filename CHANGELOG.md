@@ -3,7 +3,8 @@
 ## 2.3.0 — 2026-12-06
 
 - Share Now Playing from Apple Music or a Linux MPRIS player and enable playback control independently on each source. The source runs at login with FleetBridge Sources on macOS or the Linux user service.
-- See collector startup, last contact, and source health in Machines. This build bundles FleetBridge 0.3.5 and collector 2.1.8.
+- Share selected calendars from the FleetBridge Sources login helper. FleetBridge also fetches weather for the dashboard's locations, so source collection keeps running with Wokintosh closed.
+- See collector startup, last contact, and source health in Machines. This build bundles FleetBridge 0.3.6 and collector 2.1.9.
 
 ## 2.2.8 — 2026-12-03
 

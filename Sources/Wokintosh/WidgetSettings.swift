@@ -258,7 +258,7 @@ private struct CalendarWidgetSettings: View {
             Section("Events") {
                 WidgetMachinePicker(store:store,widget:widget)
                 if let source=store.calendarSource(for:widget).source {
-                    Text("Read-only from \(source.name). Choose calendars to share in Wokintosh on that Mac.").font(.caption).foregroundStyle(.secondary)
+                    Text(store.isLocalNativeSource(widget) ? "Managed by FleetBridge Sources." : "Read-only from \(source.name). Choose calendars to share in FleetBridge Sources on that Mac.").font(.caption).foregroundStyle(.secondary)
                     if let warning=source.warning {Text(warning).font(.caption).foregroundStyle(.orange)}
                 }
                 Toggle("Include all-day events", isOn: Binding(
@@ -274,7 +274,7 @@ private struct CalendarWidgetSettings: View {
                     set: { on in store.change(widget.id) { $0.calendarOptions.calendarIDs = on ? nil : [] } }
                 ))
                 if calendars.isEmpty {
-                    Text(store.isLocalNativeSource(widget) ? "Connect Calendar to choose individual calendars." : "Enable calendar sharing on the selected Mac, choose calendars there, and update its collector to 1.3 or later.").font(.caption).foregroundStyle(.secondary)
+                    Text(store.isLocalNativeSource(widget) ? "Connect Calendar in FleetBridge Sources to choose individual calendars." : "Enable calendar sharing on the selected Mac, choose calendars there, and update its collector to 1.3 or later.").font(.caption).foregroundStyle(.secondary)
                 } else {
                     SettingsInventoryScrollView(
                         identifier: "calendarInventory",

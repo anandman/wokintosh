@@ -51,7 +51,8 @@ struct CalendarWidget:View {
                     }.frame(maxWidth:.infinity,alignment:.leading)
                 }
                 if !presentation.info.authorized && size.height>85 {
-                    Button(presentation.source == nil ? "Source settings…" : "Manage Machines…") {store.openSettings(presentation.source == nil ? .connections : .machines)}.buttonStyle(.bordered)
+                    let local=store.isLocalNativeSource(widget)
+                    Button(local ? "Source settings…" : "Manage Machines…") {store.openSettings(local ? .connections : .machines)}.buttonStyle(.bordered)
                 }
             }.padding(8).frame(maxWidth:.infinity,maxHeight:.infinity,alignment:.leading)
         }
