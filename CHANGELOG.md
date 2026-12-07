@@ -2,7 +2,7 @@
 
 ## 2.3.1 — 2026-12-06
 
-- Bundle FleetBridge 0.3.7 and add per-machine publishing for Commandore’s Now Playing and System widgets. Paired playback controls require separate approval on both the FleetBridge hub and the Music source.
+- Bundle FleetBridge 0.3.8 and add per-machine publishing for Commandore’s Now Playing and System widgets, including track progress and individually labeled disks. Paired playback controls require separate approval on both the FleetBridge hub and the Music source.
 
 ## 2.3.0 — 2026-12-06
 
