@@ -78,12 +78,39 @@ import FleetBridgeRuntime
     }
     func testLayoutResetAndSetupImportDoNotDeleteServiceViews()async throws {
         let (store,service,_)=try fixture();await store.refresh()
+        try await store.changeDeviceWidgetPublishing { $0.systemHostIDs = ["fixture-mac"] }
         let before=service.engine.state.configuration
         store.resetLayout()
         _ = try store.applySetup(DashboardSetup.export(document:DashboardDocument(widgets:[]),kind:.template))
         await store.flushMachineChanges()
         XCTAssertEqual(service.engine.state.configuration.views,before.views)
         XCTAssertEqual(service.engine.state.configuration.publishing,before.publishing)
+    }
+    func testDeviceWidgetPublishingConsentSavesAndClearsWithoutEnteringExports() async throws {
+        let (store, service, _) = try fixture()
+        await store.refresh()
+        let before = service.engine.state.configuration
+        let kinds: [SetupExportKind] = [.setup, .template]
+        let beforeExports = try kinds.map { try DashboardSetup.export(document: store.document, kind: $0).encoded() }
+        XCTAssertNil(before.publishing.deviceWidgets)
+
+        try await store.changeDeviceWidgetPublishing {
+            $0.musicHostIDs = ["music-mac"]
+            $0.systemHostIDs = ["fixture-mac"]
+            $0.allowMusicControls = true
+        }
+        let enabled = service.engine.state.configuration
+        XCTAssertEqual(enabled.publishing.deviceWidgets, DeviceWidgetPublishing(
+            musicHostIDs: ["music-mac"], systemHostIDs: ["fixture-mac"], allowMusicControls: true
+        ))
+        XCTAssertNotEqual(enabled.revision, before.revision)
+        XCTAssertEqual(enabled.publishing.publisherID, before.publishing.publisherID)
+        XCTAssertEqual(enabled.publishing.allowAgentControls, before.publishing.allowAgentControls)
+        XCTAssertEqual(enabled.views, before.views)
+        XCTAssertEqual(try kinds.map { try DashboardSetup.export(document: store.document, kind: $0).encoded() }, beforeExports)
+
+        try await store.changeDeviceWidgetPublishing { $0 = DeviceWidgetPublishing() }
+        XCTAssertEqual(service.engine.state.configuration.publishing.deviceWidgets, DeviceWidgetPublishing())
     }
     func testDashboardAndMobileReviewShareAuthority()async throws {
         let (store,service,_)=try fixture();await store.refresh()

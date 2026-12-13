@@ -193,6 +193,13 @@ extension DashboardStore {
         applyServiceSnapshot(try await serviceAccess.configure(next,expectedRevision:snapshot.state.configuration.revision))
         serviceWarning=serviceAccess.warning
     }
+    func changeDeviceWidgetPublishing(_ edit: (inout DeviceWidgetPublishing) -> Void) async throws {
+        try await changeServiceConfiguration { configuration in
+            var widgets = configuration.publishing.deviceWidgets ?? DeviceWidgetPublishing()
+            edit(&widgets)
+            configuration.publishing.deviceWidgets = widgets
+        }
+    }
     func performServiceAgentAction(_ action:AgentControlAction,rowID:String?=nil,widget:DashboardWidget?=nil,taskID:String?=nil,role:BackgroundTaskRole?=nil)async throws {
         guard !document.previewMode,serviceReady,serviceProblem==nil,let serviceAccess,let snapshot=serviceSnapshot else {throw FleetBridgeError.unavailable}
         var view=widget.map(AgentView.init(widget:)) ?? AgentView(id:snapshot.state.configuration.fleetViewID)

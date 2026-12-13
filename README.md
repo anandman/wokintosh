@@ -36,7 +36,7 @@ Existing sessions are discovered automatically. Optional observer hooks improve 
 
 ## iPhone and iPad widgets
 
-The mobile companion is now **[Commandore](https://github.com/anandman/commandore)**, a separate iPhone/iPad app and interactive Agent widget. It retains the classic Mac styling, provider icons, session links and shared Done/Blocked/background controls. Medium and large widgets are available, plus full-width extra-large iPad widgets and the tall family where the system offers it.
+**[Commandore](https://github.com/anandman/commandore)** is the separate iPhone and iPad companion. Its Home Screen widgets show Agents, Now Playing, and System readings from your paired fleet. Agent widgets include provider icons, session links and shared Done controls. Medium and large Agent widgets are available, with extra-large iPad widgets and the tall family where the system offers it.
 
 Build the mobile app from the [Commandore repository](https://github.com/anandman/commandore); the Mac download above installs only Wokintosh. Until TestFlight distribution is arranged, mobile installation requires your own Xcode development account.
 
@@ -58,7 +58,9 @@ FleetBridge publishes independent Agent lists selected in **Settings → iPhone 
 
 Optional **Allow Agent controls** lets paired devices review Done, change Wokintosh’s manual Blocked annotations and classify background runners as Work or Monitor. FleetBridge saves the shared state; controls stay off by default. While enabled, the pairing key grants these controls as well as viewing access. Provider sessions remain observational.
 
-The app uses the desktop’s classic Mac palette and provider icons. Tap a session to open it, tap the Done checkmark to review it, or long-press a row for manual Blocked controls and **Background Tasks…**. Runner choices sync through the display Mac; ordinary session taps still open the provider immediately. Connection and widget selection live in Settings (the Mac icon). Home Screen widgets keep compact classic styling, automatic dark appearance and a Done checkmark; iOS owns their long-press menu.
+In **Settings → iPhone & iPad**, choose which machines publish **Now Playing** and **System**. Music must also be shared at its source. For play, pause, previous and next, enable playback controls on both the source and the hub. The paired devices can then operate that player. On iPhone or iPad, add either widget from the Commandore gallery and long-press **Edit Widget** to choose a machine. System shows CPU, memory and available disk space with the reading time.
+
+In Commandore, tap a session to open it, tap its Done checkmark to review it, or long-press a row for manual Blocked controls and **Background Tasks…**. Runner choices sync through FleetBridge. Connection and widget selection live in Commandore Settings. Agent widgets use a compact layout, support dark appearance and offer a Done checkmark.
 
 The paired device uses the selected Agent list’s filters and attention-first ordering. It shows an **As of** time and stale/offline states; iOS schedules widget refreshes and may take longer than the requested 15 minutes. Viewing or opening a session does not review Done notices, send a prompt or approve an action.
 
