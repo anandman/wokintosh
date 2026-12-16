@@ -32,6 +32,7 @@ enum SettingsTab: String, CaseIterable, Identifiable {
     @Published var serviceWarning:String?
     let usesService:Bool
     let serviceAccess:(any DashboardServiceAccess)?
+    let serviceCacheWrites = DispatchQueue(label: "dev.wokintosh.service-cache", qos: .utility)
     var serviceReady=false
     var serviceNeedsActivation=true
     var pendingMachineEdit:PendingMachineEdit?
@@ -52,6 +53,7 @@ enum SettingsTab: String, CaseIterable, Identifiable {
     let publisher:WidgetPublisher
     let updates = UpdateController()
     let collectorInstallation = CollectorInstallationController()
+    let usage = DashboardUsage()
     let dataDirectory: URL
     private var layoutNeedsBackup=false
     private var saveTask: Task<Void, Never>?
@@ -583,6 +585,9 @@ enum SettingsTab: String, CaseIterable, Identifiable {
         defer { refreshing=false }
         if !document.previewMode,usesService {
             await refreshService()
+            usage.update(active: document.widgets.contains { $0.kind == .usage },
+                         service: serviceReady ? serviceAccess : nil,
+                         publisherID: serviceSnapshot?.state.configuration.publishing.publisherID)
             notifyCollectorUpdates()
             await refreshWeather()
             return

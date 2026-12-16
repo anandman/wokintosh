@@ -14,6 +14,10 @@ struct WidgetContent: View {
             case .clock: WidgetActionArea(store:store,widget:widget,enabled:!editing) {ClockWidget(textScale:store.document.textScale).frame(maxWidth:.infinity,maxHeight:.infinity)}
             case .weather: WeatherWidget(store:store,widget:widget,actionsEnabled:!editing)
             case .calendar: CalendarWidget(store:store,widget:widget,actionsEnabled:!editing)
+            case .usage:
+                WidgetActionArea(store:store,widget:widget,enabled:!editing) {
+                    UsageWidget(usage: store.usage, textScale: store.document.textScale)
+                }
             }
         }.clipped()
     }

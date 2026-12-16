@@ -1,5 +1,5 @@
-# Wokintosh 2.3.1
+# Wokintosh 2.3.2
 
-Share selected machines with Commandore’s Now Playing and System widgets from **Settings → iPhone & iPad**. Playback controls require both the hub setting and the source machine’s remote playback permission. Existing pairings and Agents widgets keep working.
+Add **AI Usage** in **Settings → Widgets** to see quota windows and reset times from collectors that share CodexBar usage. FleetBridge serves the dashboard from its shared Usage cache. The desktop widget works with mobile publishing disabled.
 
-This build bundles FleetBridge 0.3.8, which supplies track progress and suppresses the duplicate APFS Recovery disk reading in Commandore. The 2.1.9 collectors already installed on source machines are compatible.
+This release bundles FleetBridge 0.3.18 and collector 2.1.19. Existing FleetBridge pairings and collector snapshot formats remain compatible.

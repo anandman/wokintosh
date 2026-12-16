@@ -23,17 +23,22 @@ struct PendingMachineEdit {
     func controlNowPlaying(_ command:FleetMusicCommand)async throws
     func configureWeather(_ locations:[FleetWeatherLocation])async throws
     func weather()async throws->[FleetWeatherReading]
+    func usage()async throws->UsageFeed
     func searchWeatherPlaces(_ query:String)async throws->[PlaceResult]
     func pairing()async throws->PhonePairing?
     func rotateKey()async throws
 }
 
-extension DashboardServiceAccess {var warning:String? {nil}}
+extension DashboardServiceAccess {
+    var warning:String? {nil}
+    func usage()async throws->UsageFeed {throw FleetBridgeError.unavailable}
+}
 
 @MainActor final class LiveDashboardService:DashboardServiceAccess {
     private(set) var warning:String?
     private let installer=ServiceInstaller()
     private var client:FleetBridgeClient?
+    private var nextStatusRead = Date.distantPast
     func connect(bootstrap:()throws->ServiceBootstrap)async throws->DashboardServiceConnection {
         let directory=Bundle.main.bundleURL.appendingPathComponent("Contents/Resources/FleetBridge",isDirectory:true)
         let runtime=Bundle.main.bundleURL.appendingPathComponent("Contents/Helpers/fleetbridge")
@@ -42,6 +47,7 @@ extension DashboardServiceAccess {var warning:String? {nil}}
         do {
             let snapshot=try await installer.migrateIfNeeded(bootstrap)
             warning=(try? await client.status())?.problem
+            nextStatusRead = Date().addingTimeInterval(30)
             return DashboardServiceConnection(snapshot:snapshot,migrationConfirmed:true)
         } catch {
             let failure=error
@@ -56,7 +62,11 @@ extension DashboardServiceAccess {var warning:String? {nil}}
     private func current()throws->FleetBridgeClient {guard let client else {throw FleetBridgeError.unavailable};return client}
     func fetch()async throws->FleetBridgeSnapshot {
         let client=try current(),snapshot=try await client.snapshot()
-        warning=(try? await client.status())?.problem;return snapshot
+        if Date() >= nextStatusRead {
+            nextStatusRead = Date().addingTimeInterval(30)
+            warning = (try? await client.status())?.problem
+        }
+        return snapshot
     }
     func configure(_ next:FleetBridgeConfiguration,expectedRevision:UUID)async throws->FleetBridgeSnapshot {
         let client=try current(),snapshot=try await client.configure(next,expectedRevision:expectedRevision)
@@ -66,6 +76,7 @@ extension DashboardServiceAccess {var warning:String? {nil}}
     func controlNowPlaying(_ command:FleetMusicCommand)async throws {try await current().controlNowPlaying(command)}
     func configureWeather(_ locations:[FleetWeatherLocation])async throws {try await current().configureWeather(locations)}
     func weather()async throws->[FleetWeatherReading] {try await current().weather()}
+    func usage()async throws->UsageFeed {try await current().usage()}
     func searchWeatherPlaces(_ query:String)async throws->[PlaceResult] {try await current().searchWeatherPlaces(query)}
     func pairing()async throws->PhonePairing? {try await current().pairing()}
     func rotateKey()async throws {try await current().rotateKey()}
@@ -139,13 +150,23 @@ extension DashboardStore {
         }
     }
     func applyServiceSnapshot(_ snapshot:FleetBridgeSnapshot) {
+        var unchanged = false
         if let current=serviceSnapshot,let authority=current.authorityID,authority==snapshot.authorityID,
-           let old=current.sequence,let incoming=snapshot.sequence,incoming<old {return}
-        serviceSnapshot=snapshot;feeds=snapshot.state.feeds;backgroundTaskRoles=snapshot.state.backgroundRoles
+           let old=current.sequence,let incoming=snapshot.sequence {
+            if incoming < old { return }
+            unchanged = incoming == old && current.state == snapshot.state && current.epoch == snapshot.epoch
+        }
+        if !unchanged {
+            serviceSnapshot=snapshot;feeds=snapshot.state.feeds;backgroundTaskRoles=snapshot.state.backgroundRoles
+        }
         applyingServiceState=true
         if pendingMachineEdit==nil,document.remoteHosts != snapshot.state.configuration.machines {document.remoteHosts=snapshot.state.configuration.machines}
         applyingServiceState=false
-        try? ServicePrivateFiles.write(JSONEncoder().encode(snapshot),to:localServiceDirectory.appendingPathComponent("cache.json"),maximumBytes:64*1024*1024)
+        guard !unchanged else { return }
+        let destination = localServiceDirectory.appendingPathComponent("cache.json")
+        serviceCacheWrites.async {
+            try? ServicePrivateFiles.write(JSONEncoder().encode(snapshot), to: destination, maximumBytes: 64 * 1024 * 1024)
+        }
     }
     func markServiceOffline() {
         if let cached=serviceSnapshot {

@@ -102,6 +102,7 @@ extension WidgetKind {
         case .clock: return "clock"
         case .weather: return "cloud.sun"
         case .calendar: return "calendar"
+        case .usage: return "gauge.with.dots.needle.33percent"
         }
     }
 }

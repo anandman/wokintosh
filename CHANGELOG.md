@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.3.2 — 2026-12-16
+
+- Add an AI Usage widget for the quota windows reported by CodexBar. The desktop widget works independently of mobile publishing.
+- Bundle FleetBridge 0.3.18 and collector 2.1.19.
+
 ## 2.3.1 — 2026-12-06
 
 - Bundle FleetBridge 0.3.8 and add per-machine publishing for Commandore’s Now Playing and System widgets, including track progress and individually labeled disks. Paired playback controls require separate approval on both the FleetBridge hub and the Music source.
