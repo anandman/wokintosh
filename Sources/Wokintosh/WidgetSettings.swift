@@ -147,6 +147,12 @@ private struct WidgetContentSettings: View {
                 .sheet(isPresented:$showEarlierDone) {EarlierDoneView(store:store,widgetID:widget.id)}
         case .music:
             MusicWidgetSettings(store:store,widget:widget)
+        case .usage:
+            Form {
+                Section("AI Usage") {
+                    Text("Shows the quotas reported by CodexBar on machines that share usage through FleetBridge.")
+                }
+            }.formStyle(.grouped)
         case .clock:
             Form {
                 Section("Clock") {

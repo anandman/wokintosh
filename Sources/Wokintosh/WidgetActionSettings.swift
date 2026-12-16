@@ -207,7 +207,7 @@ struct WidgetActionSettings: View {
         case .clock: bundleID = "com.apple.clock"
         case .system: bundleID = "com.apple.ActivityMonitor"
         case .calendar: bundleID = "com.flexibits.fantastical2.mac"
-        case .weather, .agents: return nil
+        case .weather, .agents, .usage: return nil
         }
         guard let url = installedApplication(bundleID) else { return nil }
         return ApplicationChoice(bundleID: bundleID, name: applicationName(url))
